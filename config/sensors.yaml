@@ -49,7 +49,7 @@ sensors:
     weight_kg: 1.0               # VERIFY (Zivid 2+ family ~1 kg)
 
   - id: tracker                # pose reference for each Zivid (Rule 8)
-    product: Leica Absolute Tracker AT960 (6DoF)
+    product: Leica Absolute Tracker AT960-XR (6DoF to 30 m; the MR model reaches only 10 m)
     quantity: 2                # one per tracked probe so both scanners work in parallel
     datasheet: https://hexagon.com/products/leica-absolute-tracker-at960
     measurement_volume_m: {3d_diameter: 160, 6dof_range_with_tmac: 30}

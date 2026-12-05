@@ -29,6 +29,8 @@ pip3 install -r requirements.txt
 
 Robot-vs-robot collisions are checked inside every scan run (shared clock, all four machines).
 
+**See every check visually:** `python3 -m http.server 8000 -d viewer`, then open http://localhost:8000/vv.html. It lists each test with its result and a button that opens its 3D playback. The pages are already in `viewer/cases/`; `python3 scripts/vv_gallery.py` rebuilds them after a new test run.
+
 ## Layout: simulator vs autonomy (Rule 12)
 | Folder | Side | May read the object STL? |
 |---|---|---|

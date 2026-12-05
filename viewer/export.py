@@ -70,6 +70,9 @@ def main():
     write_stl(D / "hangar_fixed.stl", tri[~inb]); write_stl(D / "bridge.stl", br[~trol])
     write_stl(D / "trolley.stl", br[trol])                            # drawn at the crane head's y, so the ropes visibly meet it
     src = Path(log["stl"]) if Path(log["stl"]).is_absolute() else ROOT / log["stl"]
+    if not src.exists():                                              # moved folder / other machine: look next to the log
+        for cand in (Path(A.log).parent / src.name, Path(A.log).parent / "placed.stl", Path(A.log).parent / "object.stl"):
+            if cand.exists(): src = cand; break
     if src.resolve() != (D / "object.stl").resolve(): shutil.copy(src, D / "object.stl")
     # ---- lidars ----
     lp = Path(log.get("layout", "config/lidar_layout.json")); lay = json.load(open(lp if lp.is_absolute() else ROOT / lp))

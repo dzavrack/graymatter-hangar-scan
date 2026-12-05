@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GrayMatter Hangar Scan: simulation playback</title>
+<!--
+  3D playback of a simulated scan (Rule 16 / FAQ):
+   - real product models: UR10e (Universal Robots meshes), MiR250 (DFKI mir_robot), Zivid 2+ (Zivid);
+     Mid-360, AT960, MC250 top module and the crane hook frame are simplified shapes with datasheet sizes
+   - every robot's path as a 3D line: executed = solid, still to come (planned) = dashed
+   - lidars with their field of view, tracker reflector nests (fiducials), camera frustum at every capture
+   - collisions in red (and listed), the point cloud growing as captures happen, timeline slider
+  Data comes from viewer/data/ (made by viewer/export.py). Serve with:  python3 -m http.server 8000 -d viewer
+-->
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#eef1f4;font-family:-apple-system,Helvetica,Arial,sans-serif}
+  #panel{position:absolute;top:10px;left:10px;width:330px;background:#fffffff2;border-radius:10px;padding:12px 14px;
+         box-shadow:0 2px 10px #0003;font-size:13px;max-height:calc(100% - 40px);overflow:auto}
+  #panel h1{font-size:15px;margin:0 0 6px}
+  #time{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+  button,select{font-size:13px;padding:4px 9px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  input[type=range]{width:100%}
+  label{display:block;margin:2px 0;cursor:pointer}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  #stats{font-size:12px;color:#333;line-height:1.5;margin-top:6px;border-top:1px solid #ddd;padding-top:6px}
+  #coll{color:#c00;font-weight:600}
+  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#333}
+</style>
+<script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>
+</head>
+<body>
+<div id="loading">Loading simulation data…</div>
+<div id="panel" style="display:none">
+  <h1>Hangar scan playback</h1>
+  <div id="time">00:00:00</div>
+  <div class="row">
+    <button id="play">▶ Play</button>
+    <select id="speed">
+      <option value="10">10×</option><option value="60">60×</option><option value="300" selected>300×</option>
+      <option value="1000">1000×</option><option value="5000">5000×</option>
+    </select>
+    <button id="end">⏭ End</button>
+  </div>
+  <input id="slider" type="range" min="0" max="1000" value="0" step="1">
+  <div id="layers"></div>
+  <div id="stats"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/OrbitControls.js';
+import {STLLoader} from 'three/addons/STLLoader.js';
+
+// ------------------------------------------------------------------ data
+const RUN = await (await fetch('data/run.json')).json();
+const CB = new Float32Array(await (await fetch('data/cloud.bin')).arrayBuffer());   // x, y, z, t per point (sorted by t)
+const TOTAL = RUN.total_s;
+
+// ------------------------------------------------------------------ scene
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef1f4);
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 500); cam.up.set(0, 0, 1);
+cam.position.set(-55, -70, 45);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0, 0, 4); ctl.update();
+ctl.zoomToCursor = true;                             // scroll zooms toward the mouse pointer, not the centre (David, Sat)
+ctl.screenSpacePanning = true;                       // right-drag pans parallel to the screen
+// Double-click anything (plane, robot, floor): rotation and zoom now centre on that point. Key R: back to the start view.
+const picker = new THREE.Raycaster();
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+renderer.domElement.addEventListener('dblclick', e => {
+  picker.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  const hit = picker.intersectObjects(scene.children, true).find(h => h.object.isMesh && !h.object.userData.noPick && shown(h.object));
+  if (hit) { ctl.target.copy(hit.point); ctl.update(); }
+});
+addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') { cam.position.set(-55, -70, 45); ctl.target.set(0, 0, 4); ctl.update(); } });
+const tip = document.createElement('div');
+tip.textContent = 'Scroll: zoom toward the mouse · Double-click: rotate around that point · Right-drag: pan · R: reset view';
+tip.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(255,255,255,.85);padding:4px 10px;border-radius:6px;font:12px -apple-system,Helvetica,Arial,sans-serif;color:#333;pointer-events:none;z-index:5';
+document.body.appendChild(tip);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(30, -40, 80); scene.add(sun);
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const layers = {};                                   // name -> {group, color} (checkbox list)
+function layer(name, color, on = true) { const g = new THREE.Group(); g.visible = on; scene.add(g); layers[name] = {g, color}; return g; }
+const loader = new STLLoader();
+const loadSTL = url => new Promise((ok, bad) => loader.load(url, g => { g.computeVertexNormals(); ok(g); }, undefined, bad));
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({color, roughness: 0.6, metalness: 0.1, ...opts});
+
+// ------------------------------------------------------------------ math helpers
+const D2R = Math.PI / 180;
+function M(x = 0, y = 0, z = 0, r = 0, p = 0, yw = 0) {         // URDF-style pose: translation + rpy (R = Rz Ry Rx)
+  return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r, p, yw, 'ZYX')).setPosition(x, y, z);
+}
+const Rz = a => new THREE.Matrix4().makeRotationZ(a);
+const Rx = a => new THREE.Matrix4().makeRotationX(a);
+const mul = (...ms) => ms.reduce((a, b) => a.clone().multiply(b));
+function rowMajor(a) { const m = new THREE.Matrix4(); m.set(...a); return m; }
+
+// UR10e: Denavit-Hartenberg (same numbers as sim/robots.py) -> camera pose
+const DH_D = [0.1807, 0, 0, 0.17415, 0.11985, 0.11655], DH_A = [0, -0.6127, -0.57155, 0, 0, 0];
+const DH_AL = [Math.PI / 2, 0, 0, Math.PI / 2, -Math.PI / 2, 0];
+function dh(th, d, a, al) {
+  const ct = Math.cos(th), st = Math.sin(th), ca = Math.cos(al), sa = Math.sin(al);
+  return rowMajor([ct, -st * ca, st * sa, a * ct, st, ct * ca, -ct * sa, a * st, 0, sa, ca, d, 0, 0, 0, 1]);
+}
+const TOOL_TO_CAM = M(0, 0, 0.12);
+const CAM_AXES = rowMajor([0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1]);
+const ZIVID_MESH = rowMajor([0, -1, 0, -0.04, 1, 0, 0, -0.031, 0, 0, 1, -0.0295, 0, 0, 0, 1]);   // our camera frame -> Zivid mesh frame
+// UR10e: official URDF joint origins + mesh offsets (Universal_Robots_ROS2_Description, ur10e).
+// Checked offline: this chain puts the flange exactly where the DH model does (0.0000 mm, 20 random poses).
+const K = [[0, 0, 0.1807, 0, 0, 0], [0, 0, 0, Math.PI / 2, 0, 0], [-0.6127, 0, 0, 0, 0, 0], [-0.57155, 0, 0.17415, 0, 0, 0],
+           [0, -0.11985, 0, Math.PI / 2, 0, 0], [0, 0.11655, 0, Math.PI / 2, Math.PI, Math.PI]];
+const OFF = {base: M(0, 0, 0, 0, 0, Math.PI), shoulder: M(0, 0, 0, 0, 0, Math.PI), upperarm: M(0, 0, 0.1762, Math.PI / 2, 0, -Math.PI / 2),
+             forearm: M(0, 0, 0.0393, Math.PI / 2, 0, -Math.PI / 2), wrist1: M(0, 0, -0.135, Math.PI / 2, 0, 0),
+             wrist2: M(0, 0, -0.12, 0, 0, 0), wrist3: M(0, -0.0005, -0.1168, Math.PI / 2, 0, 0)};
+const LINKS = ['shoulder', 'upperarm', 'forearm', 'wrist1', 'wrist2', 'wrist3'];
+const HOME_Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
+
+// ------------------------------------------------------------------ meshes
+const [hangarG, bridgeG, trolleyG, objG, mirG, zivG, ...urG] = await Promise.all(
+  ['data/hangar_fixed.stl', 'data/bridge.stl', 'data/trolley.stl', 'data/object.stl', '../../assets/mir250_base.stl', '../../assets/zivid2plus.stl',
+   ...['base', ...LINKS].map(n => `assets/ur10e_${n}.stl`)].map(loadSTL));
+const UR = Object.fromEntries(['base', ...LINKS].map((n, i) => [n, urG[i]]));
+
+const gH = layer('Hangar', '#9aa3ad');
+{ const hm = new THREE.Mesh(hangarG, mat(0x9aa3ad, {transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide}));
+  hm.userData.noPick = true; gH.add(hm);
+  gH.add(new THREE.LineSegments(new THREE.EdgesGeometry(hangarG, 35), new THREE.LineBasicMaterial({color: 0x6b7480, transparent: true, opacity: 0.45}))); }   // edges: galleries and rails read clearly        // see-through walls: double-click picks what is behind them
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 72), mat(0xd9dde2)); floor.position.z = -0.01; gH.add(floor);
+const gB = layer('Crane bridge', '#7a4b00');
+const bridge = new THREE.Mesh(bridgeG, mat(0x7a4b00, {transparent: true, opacity: 0.55})); gB.add(bridge);
+const trolley = new THREE.Mesh(trolleyG, mat(0x5a3600, {transparent: true, opacity: 0.8})); gB.add(trolley);   // moves along the bridge with the head
+const gO = layer('Object (true model)', '#c9ccd1');
+gO.add(new THREE.Mesh(objG, mat(0xc9ccd1, {transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false})));
+
+class Arm {                                          // UR10e built from its 7 link meshes, posed by joint angles
+  constructor(parent, color) {
+    this.m = ['base', ...LINKS].map(n => { const o = new THREE.Mesh(UR[n], mat(color)); o.matrixAutoUpdate = false; parent.add(o); return o; });
+    this.zivid = new THREE.Mesh(zivG, mat(0x2b2b2b)); this.zivid.matrixAutoUpdate = false; parent.add(this.zivid);
+  }
+  pose(Tbase, q) {                                   // Tbase = DH base frame of the arm (world); returns camera pose
+    let A = Tbase.clone(); this.m[0].matrix.copy(mul(A, OFF.base));
+    for (let i = 0; i < 6; i++) { A = mul(A, M(...K[i]), Rz(q[i])); this.m[i + 1].matrix.copy(mul(A, OFF[LINKS[i]])); }
+    let F = Tbase.clone(); for (let i = 0; i < 6; i++) F = mul(F, dh(q[i], DH_D[i], DH_A[i], DH_AL[i]));
+    const C = mul(F, TOOL_TO_CAM, CAM_AXES); this.zivid.matrix.copy(mul(C, ZIVID_MESH)); return C;
+  }
+}
+function mir(parent, color) {                       // MiR250 base (real mesh)
+  const o = new THREE.Mesh(mirG, mat(color)); o.matrixAutoUpdate = false; parent.add(o); return o;
+}
+
+// floor robot: MiR250 + MC250 top module (simplified) + UR10e + Zivid
+const gR = layer('Robots', '#1f5fbf');
+const fr = {base: mir(gR, 0x3b7dd8), arm: new Arm(gR, 0xdfe6ee)};
+fr.module = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.54), mat(0x2f3a48)); fr.module.matrixAutoUpdate = false; gR.add(fr.module);
+// crane head: hook frame (simplified, custom design) + ropes + inverted UR10e + Zivid + crane-head Mid-360
+const ch = {frame: new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.6), mat(0xf28e2b, {transparent: true, opacity: 0.85})), arm: new Arm(gR, 0xdfe6ee)};
+gR.add(ch.frame);
+const ropeG = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+ch.rope = new THREE.Line(ropeG, new THREE.LineBasicMaterial({color: 0x333333})); gR.add(ch.rope);
+ch.lidar = new THREE.Mesh(new THREE.CylinderGeometry(0.0325, 0.0325, 0.06, 24), mat(0x111111)); ch.lidar.rotation.x = Math.PI / 2; gR.add(ch.lidar);
+// tracker carts: MiR250 + stand + Leica AT960 head (simplified)
+function makeCart(color) {
+  const g = new THREE.Group(); const b = new THREE.Mesh(mirG, mat(color)); g.add(b);
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.15, 12), mat(0x555555)); stand.rotation.x = Math.PI / 2; stand.position.z = 0.88; g.add(stand);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 24), mat(0xe8e2d0)); head.rotation.x = Math.PI / 2; head.position.z = 1.6; g.add(head);
+  gR.add(g); g.visible = false; return g;
+}
+const carts = {floor: makeCart(0x5b9be8), crane: makeCart(0xf6ad62)};
+
+// lidars: Mid-360 (simplified 65 x 65 x 60 mm, enlarged marker) + field of view on the floor
+const gL = layer('Lidars + field of view', '#111111');
+for (const L of RUN.lidars) {
+  const [x, y, z] = L.xyz;
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0325, 0.0325, 0.06, 24), mat(0x111111)); s.rotation.x = Math.PI / 2; s.position.set(x, y, z); gL.add(s);
+  const mk = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), mat(0x111111, {transparent: true, opacity: 0.35})); mk.position.set(x, y, z); gL.add(mk);
+  if (L.anchor) {                                    // mount (David, Sat): orange clamp on the gallery rail / deck edge + bracket to the lidar
+    const a = new THREE.Vector3(...L.anchor), b = new THREE.Vector3(x, y, z);
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.08), mat(0xf28e2b)); clamp.position.copy(a); gL.add(clamp);
+    const d = a.distanceTo(b);
+    if (d > 0.03) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, d, 10), mat(0xf28e2b));
+      br.position.copy(a.clone().add(b).multiplyScalar(0.5)); br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); gL.add(br); }
+  }
+  // inverted Mid-360: sees from 52 deg down to 7 deg up. Floor footprint: blind circle (r = h tan 38) to the 40 m range circle.
+  const rBlind = z * Math.tan(38 * D2R), rFar = Math.sqrt(Math.max(0, 40 * 40 - z * z));
+  for (const r of [rBlind, rFar]) {
+    const c = new THREE.EllipseCurve(x, y, r, r).getPoints(96).map(p => new THREE.Vector3(p.x, p.y, 0.03));
+    gL.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(c), new THREE.LineBasicMaterial({color: 0x333333, transparent: true, opacity: r === rBlind ? 0.7 : 0.18})));
+  }
+  const spokes = []; for (let k = 0; k < 12; k++) { const a = k * 30 * D2R; spokes.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x + rBlind * Math.cos(a), y + rBlind * Math.sin(a), 0.03)); }
+  gL.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(spokes), new THREE.LineBasicMaterial({color: 0x333333, transparent: true, opacity: 0.25})));
+}
+// tracker reflector nests (fiducials)
+const gN = layer('Reflector nests (fiducials)', '#e6194b');
+for (const [x, y, z] of RUN.nests) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), mat(0xe6194b)); n.position.set(x, y, z); gN.add(n); }
+
+// ------------------------------------------------------------------ timelines
+const R = RUN.robots;
+const prep = kind => {                               // split each robot's log into moves/views/cart/collision events
+  const ev = R[kind] || [];
+  const motion = ev.filter(e => e.type === 'move' || e.type === 'view' || e.type === 'charge');
+  motion.sort((a, b) => a.t0 - b.t0);
+  let q = HOME_Q, base = kind === 'floor' ? [-30, -25, 0] : [-12, 0, 18.6];
+  for (const e of motion) { e.qBefore = q; e.baseBefore = base; if (e.type === 'view') { q = e.q; base = e.base; } else if (e.type === 'move') base = e.to; }
+  return {motion, start: kind === 'floor' ? [-30, -25, 0] : [-12, 0, 18.6],
+          carts: ev.filter(e => e.type === 'cart').sort((a, b) => a.t0 - b.t0),
+          coll: ev.filter(e => e.type === 'collision'),
+          views: ev.filter(e => e.type === 'view').sort((a, b) => a.t_cap - b.t_cap)};
+};
+const TL = {floor: prep('floor'), crane: prep('crane')};
+const bsearch = (arr, t, key) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= t) lo = m + 1; else hi = m; } return lo - 1; };
+const lerp = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+function alongPath(path, f) {                        // point + heading at fraction f of a polyline (by length)
+  if (!path || path.length < 2) return null;
+  const L = []; let tot = 0; for (let i = 1; i < path.length; i++) { const d = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); L.push(d); tot += d; }
+  let s = f * tot; for (let i = 0; i < L.length; i++) { if (s <= L[i] || i === L.length - 1) { const g = L[i] > 0 ? Math.min(1, s / L[i]) : 1;
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * g, path[i][1] + (path[i + 1][1] - path[i][1]) * g, Math.atan2(path[i + 1][1] - path[i][1], path[i + 1][0] - path[i][0])]; } s -= L[i]; }
+}
+function state(kind, t) {                            // base (or crane frame) + joint angles at time t
+  const tl = TL[kind]; const i = bsearch(tl.motion, t, e => e.t0);
+  if (i < 0) return {base: tl.start, q: HOME_Q, what: 'parked'};
+  const e = tl.motion[i];
+  if (e.type === 'move' && t < e.t1) {
+    const f = (t - e.t0) / Math.max(1e-6, e.t1 - e.t0);
+    if (kind === 'floor') { const p = alongPath(e.path, f); return {base: p ? [p[0], p[1], p[2]] : e.to, q: e.qBefore, what: 'driving'}; }
+    return {base: lerp(e.frm, e.to, f), q: e.qBefore, what: 'crane moving'};
+  }
+  if (e.type === 'view' && t < e.t_cap) {
+    const f = Math.min(1, (t - e.t0) / Math.max(1e-6, e.t_cap - 0.15 - e.t0));
+    return {base: e.base, q: lerp(e.qBefore, e.q, f), what: 'arm moving'};
+  }
+  if (e.type === 'charge' && t < e.t1) return {base: e.baseBefore, q: e.qBefore, what: 'charging'};
+  if (e.type === 'view') return {base: e.base, q: e.q, what: 'capturing'};
+  if (e.type === 'move') return {base: e.to, q: e.qBefore, what: 'settling'};
+  return {base: e.baseBefore, q: e.qBefore, what: '…'};
+}
+function cartPos(kind, t) {
+  const c = TL[kind].carts; if (!c.length) return null;
+  const i = bsearch(c, t, e => e.t0); if (i < 0) return c[0].station;
+  const e = c[i], prev = i > 0 ? c[i - 1].station : e.station;
+  return t < e.t1 ? lerp(prev, e.station, (t - e.t0) / Math.max(1e-6, e.t1 - e.t0)) : e.station;
+}
+
+// ------------------------------------------------------------------ paths (executed solid, planned dashed)
+const gP = layer('Paths (solid = done, dashed = planned)', '#1f5fbf');
+function pathLines(kind, color) {
+  const seg = [], tEnd = [];
+  for (const e of TL[kind].motion) if (e.type === 'move') {
+    const pts = kind === 'floor' ? (e.path || []).map(p => [p[0], p[1], 0.03]) : [e.frm, e.to];
+    for (let k = 1; k < pts.length; k++) { seg.push(...pts[k - 1], ...pts[k]); tEnd.push(e.t0 + (e.t1 - e.t0) * k / (pts.length - 1)); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+  const done = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color}));
+  const plan = new THREE.LineSegments(g.clone(), new THREE.LineDashedMaterial({color, dashSize: 0.4, gapSize: 0.3, transparent: true, opacity: 0.45}));
+  plan.computeLineDistances(); gP.add(done, plan);
+  return t => { const k = bsearch(tEnd, t, x => x) + 1; done.geometry.setDrawRange(0, 2 * k); plan.geometry.setDrawRange(2 * k, 2 * (tEnd.length - k)); };
+}
+const updPath = [pathLines('floor', 0x1f5fbf), pathLines('crane', 0xd9730d)];
+
+// ------------------------------------------------------------------ camera frustum at each capture
+const gF = layer('Camera field of view at capture', '#00a36c');
+const HF = [Math.atan(0.79 / 2 / 1.3), Math.atan(0.66 / 2 / 1.3)], DEPTH = 2.4;
+function frustum() {
+  const u = Math.tan(HF[0]) * DEPTH, v = Math.tan(HF[1]) * DEPTH, o = [0, 0, 0], c = [[DEPTH, u, v], [DEPTH, -u, v], [DEPTH, -u, -v], [DEPTH, u, -v]];
+  const p = []; for (const k of c) p.push(...o, ...k); for (let i = 0; i < 4; i++) p.push(...c[i], ...c[(i + 1) % 4]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x00a36c})); l.matrixAutoUpdate = false; gF.add(l); return l;
+}
+const fr_f = {floor: frustum(), crane: frustum()};
+
+// ------------------------------------------------------------------ collisions
+const gC = layer('Collisions', '#d62728');
+const collMarks = [];
+for (const kind of ['floor', 'crane']) for (const c of TL[kind].coll) {
+  const s = state(kind, c.t).base; const z = kind === 'floor' ? 0.8 : s[2] - 1.0;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 14), mat(0xd62728, {transparent: true, opacity: 0.7})); m.position.set(s[0], s[1], z); gC.add(m);
+  collMarks.push({t: c.t, m, kind, part: c.part});
+}
+
+// ------------------------------------------------------------------ growing point cloud
+const gCl = layer('Point cloud (sample of every capture)', '#2e8b57');
+const N = RUN.n_cloud, pos = new Float32Array(3 * N), col = new Float32Array(3 * N), tim = new Float32Array(N);
+let zmin = 1e9, zmax = -1e9; for (let i = 0; i < N; i++) { const z = CB[4 * i + 2]; zmin = Math.min(zmin, z); zmax = Math.max(zmax, z); }
+for (let i = 0; i < N; i++) {
+  pos.set([CB[4 * i], CB[4 * i + 1], CB[4 * i + 2]], 3 * i); tim[i] = CB[4 * i + 3];
+  const c = new THREE.Color().setHSL(0.66 - 0.66 * (CB[4 * i + 2] - zmin) / Math.max(1e-6, zmax - zmin), 0.75, 0.45); col.set([c.r, c.g, c.b], 3 * i);
+}
+const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+gCl.add(new THREE.Points(cg, new THREE.PointsMaterial({size: 0.06, vertexColors: true})));
+
+// ------------------------------------------------------------------ UI
+const $ = id => document.getElementById(id);
+for (const [name, {g, color}] of Object.entries(layers)) {
+  const l = document.createElement('label');
+  l.innerHTML = `<input type="checkbox" ${g.visible ? 'checked' : ''}> <span class="sw" style="background:${color}"></span>${name}`;
+  l.querySelector('input').onchange = ev => g.visible = ev.target.checked; $('layers').appendChild(l);
+}
+const QP = new URLSearchParams(location.search);              // ?t=seconds&view=x,y,z,tx,ty,tz  (open at a moment / viewpoint)
+let T = Number(QP.get('t') || 0), playing = false, last = performance.now();
+if (QP.get('view')) { const v = QP.get('view').split(',').map(Number); cam.position.set(v[0], v[1], v[2]); ctl.target.set(v[3], v[4], v[5]); ctl.update(); }
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '⏸ Pause' : '▶ Play'; };
+$('end').onclick = () => { T = TOTAL; playing = false; $('play').textContent = '▶ Play'; };
+$('slider').oninput = ev => { T = TOTAL * ev.target.value / 1000; };
+const hms = s => [s / 3600, (s % 3600) / 60, s % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+
+function update() {
+  // floor robot
+  const fs = state('floor', T), [fx, fy, fyaw] = fs.base;
+  const B = mul(M(fx, fy, 0), Rz(fyaw));
+  fr.base.matrix.copy(B); fr.module.matrix.copy(mul(B, M(0.0, 0, 0.57)));
+  fr.arm.pose(mul(B, M(0.20, 0, 0.84)), fs.q);
+  // crane head (bridge follows x, ropes up to the trolley)
+  const cs = state('crane', T), [cx, cy, cz] = cs.base;
+  ch.frame.position.set(cx, cy, cz - 0.3); bridge.position.set(cx - RUN.bridge_home_x, 0, 0);
+  trolley.position.set(cx - RUN.bridge_home_x, cy - (RUN.trolley_home_y || 0), 0);
+  ropeG.setFromPoints([new THREE.Vector3(cx, cy, cz), new THREE.Vector3(cx, cy, 19.5)]); ch.lidar.position.set(cx + 0.45, cy + 0.45, cz - 0.65);
+  ch.arm.pose(mul(M(cx, cy, cz), M(0, 0, -0.6), Rx(Math.PI)), cs.q);
+  // tracker carts
+  for (const k of ['floor', 'crane']) { const p = cartPos(k, T); carts[k].visible = !!p; if (p) carts[k].position.set(p[0], p[1], 0); }
+  // frustum: shown from just before to shortly after each capture
+  let nCap = {};
+  for (const k of ['floor', 'crane']) {
+    const v = TL[k].views, i = bsearch(v, T + 0.3, e => e.t_cap); nCap[k] = Math.max(0, bsearch(v, T, e => e.t_cap) + 1);
+    const show = i >= 0 && T - v[i].t_cap < 1.2; fr_f[k].visible = show;
+    if (show) { const c = v[i].cam; fr_f[k].matrix.copy(rowMajor([...c.slice(0, 4), ...c.slice(4, 8), ...c.slice(8, 12), 0, 0, 0, 1])); }
+  }
+  updPath.forEach(f => f(T));
+  for (const c of collMarks) c.m.visible = T >= c.t;
+  const nPts = bsearch(tim, T, x => x) + 1; cg.setDrawRange(0, nPts);
+  $('time').textContent = hms(T) + ' / ' + hms(TOTAL); $('slider').value = Math.round(1000 * T / Math.max(1, TOTAL));
+  const nColl = collMarks.filter(c => T >= c.t).length;
+  $('stats').innerHTML = `Floor robot: <b>${fs.what}</b> · captures ${nCap.floor} / ${TL.floor.views.length}<br>` +
+    `Crane head: <b>${cs.what}</b> · captures ${nCap.crane} / ${TL.crane.views.length}<br>` +
+    `Cloud sample shown: ${nPts.toLocaleString()} pts<br>` +
+    `<span id="coll">${nColl ? `COLLISIONS so far: ${nColl}` : ''}</span>${nColl ? '' : 'Collisions so far: 0'}`;
+}
+function loop(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (playing) { T = Math.min(TOTAL, T + dt * Number($('speed').value)); if (T >= TOTAL) { playing = false; $('play').textContent = '▶ Play'; } }
+  update(); renderer.render(scene, cam); requestAnimationFrame(loop);
+}
+$('loading').style.display = 'none'; $('panel').style.display = 'block';
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
