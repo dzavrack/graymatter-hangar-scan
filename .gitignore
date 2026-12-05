@@ -1,0 +1,8 @@
+# generated results (rebuilt by the scripts; scan.ply alone is ~2.6 GB)
+out/
+jobs/
+viewer/data/
+__pycache__/
+*.pyc
+.DS_Store
+env_check.txt

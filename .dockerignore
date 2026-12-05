@@ -1,0 +1,9 @@
+out/
+jobs/
+docs/
+**/__pycache__/
+viewer/data/
+*.ply
+!data/sample_scan.ply
+.git/
+env_check.txt

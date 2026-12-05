@@ -1,0 +1,92 @@
+# Sensor configuration — GrayMatter Hangar Scan Challenge
+# Rule 2: real FOV, range, resolution and noise for each product, with a datasheet link.
+# "datasheet" = manufacturer value. "sim" = value the simulator uses.
+# Per the brief ("realistic tolerances, not best-case"), sim noise = 1.5 x datasheet.
+# Values marked VERIFY are placeholders until checked against the PDF datasheet.
+
+perception_sensor_count: 18   # Rule 4 limit: 20. Counted per GMR's official clarification (Fri 2:49 PM):
+#   Livox Mid-360: 9 wall + 1 crane head ............................. 10
+#   Zivid 2+ MR130 (floor robot + crane head) ......................... 2
+#   Leica AT960 + T-Mac: first tracker + one T-Mac = 1 unit;
+#     2nd AT960 = +1, 2nd T-Mac = +1 ................................... 3
+#   MiR250 bases (floor robot MC250 + 2 tracker carts): 1 each ........ 3
+#                                                              total  18  (2 spare)
+# Floor-robot Mid-360 DROPPED (Fri 12:11). Wall lidars 12 -> 11 (Fri 2:52) -> 9 (Fri 3:59, proven minimum once the 8/15 m rules moved to the crane-head lidar).
+
+sensors:
+
+  - id: lidar_fixed            # Tier 1: search + coarse map. NOT used in the output PLY.
+    product: Livox Mid-360
+    quantity: 9
+    mount: "integer-linear-programming layout (scripts/step6_ilp.py --no-tall), proven minimum - 6 on the 6 m gallery (4 on the railing 6.6 m, 2 under the deck 5.6 m), 3 on the 12 m gallery (1 railing 12.6 m, 2 under the deck 11.6 m); poses in config/lidar_layout.json"
+    datasheet: https://www.livoxtech.com/mid-360/specs
+    fov_deg: {horizontal: 360, vertical: 59, vertical_min: -7, vertical_max: 52}
+    range_m: {min: 0.1, max_10pct_reflectivity: 40, max_80pct_reflectivity: 70}
+    points_per_second: 200000
+    frame_rate_hz: 10
+    scan_pattern: non-repetitive
+    noise_1sigma_m: {datasheet: 0.02, sim: 0.03}     # VERIFY
+    weight_kg: 0.265
+
+  - id: lidar_crane            # APPROVED Fri 12:11: maps the top of the hangar (above the
+    product: Livox Mid-360     #   wall lidars' reach, ~16-17 m) so the crane head only moves into proven-free space
+    quantity: 1
+    mount: under the crane hook frame, inverted (17.9 m with the head raised)
+    datasheet: https://www.livoxtech.com/mid-360/specs
+    same_as: lidar_fixed
+
+  - id: zivid                  # Tier 2: the 3 mm sensor. Only source of points in the output PLY.
+    product: Zivid 2+ MR130
+    quantity: 2               # one on the floor robot arm, one on the crane head arm
+    datasheet: https://www.zivid.com/zivid-2-plus-mr130
+    working_distance_m: {min: 0.8, optimal_min: 1.0, optimal_max: 1.6, max: 2.7}
+    fov_m_at_1_3m: [0.79, 0.66]
+    resolution_px: [2448, 2048]        # 5 MP sensor — VERIFY exact pixel grid
+    spatial_resolution_mm_at_1_3m: 0.32
+    capture_time_s: 0.15
+    noise_1sigma_mm: {datasheet: 0.2, sim: 0.3}       # VERIFY (not on product page)
+    max_incidence_deg: 70        # sim: drop points at steeper angles
+    weight_kg: 1.0               # VERIFY (Zivid 2+ family ~1 kg)
+
+  - id: tracker                # pose reference for each Zivid (Rule 8)
+    product: Leica Absolute Tracker AT960 (6DoF)
+    quantity: 2                # one per tracked probe so both scanners work in parallel
+    datasheet: https://hexagon.com/products/leica-absolute-tracker-at960
+    measurement_volume_m: {3d_diameter: 160, 6dof_range_with_tmac: 30}
+    notes: needs line of sight to its T-Mac; one tracker follows one probe at a time
+
+  - id: tmac                   # 6DoF target rigidly mounted next to each Zivid
+    product: Leica T-Mac
+    quantity: 2
+    datasheet: https://hexagon.com/products/leica-t-mac
+    range_m: 30
+    acceptance_angle_deg: {horizontal: 360, vertical: 45}
+    position_precision_um: "15 + 6 per metre"   # Fraunhofer IGP T-Mac data sheet
+    sim_pose_noise: {position_mm: 0.2, rotation_deg: 0.005}
+    hand_eye_calibration_error: {position_mm: 0.2, rotation_deg: 0.01}
+    count_note: per GMR (Fri 2:49 PM) one tracker + one T-Mac = 1 unit; each additional tracker or T-Mac = +1 unit
+
+robots:
+  - id: floor_robot
+    product: MiR MC250 mobile cobot (MiR250 base + Universal Robots UR10e)
+    datasheet: https://www.konicaminolta.com.au/?p=15378
+    base: {max_speed_mps: 2.0, payload_kg: 186, running_time_h: 4.5, charge_h: VERIFY}
+    arm:  {product: Universal Robots UR10e, reach_m: 1.3, payload_kg: 12.5, weight_kg: 33.3,
+           datasheet: https://www.universal-robots.com/manuals/latest/en/datasheets/ur10e/,
+           joint_speed_deg_s: [120, 120, 180, 180, 180, 180]}   # VERIFY
+    payload: [zivid, tmac]           # navigation uses the MiR250's built-in safety scanners + 3D cameras
+  - id: crane_head
+    carrier: existing hangar overhead bridge crane (in hangar STL; not in BOM)
+    arm: {product: Universal Robots UR10e, mount: inverted on a hook-suspended frame}
+    payload: [zivid, tmac, lidar_crane]
+    keep_clear: stay >= 0.5 m from all sensed geometry
+  - id: tracker_cart        # x2: carries an AT960 to a station within 30 m of the work,
+    quantity: 2             # then the tracker measures fixed reference reflectors on the
+    product: MiR250         # hangar galleries to locate itself in the world frame
+    datasheet: https://mobile-industrial-robots.com/products/robots/mir250
+    base: {max_speed_mps: 2.0, payload_kg: 250, running_time_full_load_h: 13}
+    payload: [tracker]
+reference_network:
+  product: tracker reference reflector nests (SMR nests) epoxied to gallery columns
+  quantity: 16
+  role: fixed world-frame targets; not perception sensors (FAQ)

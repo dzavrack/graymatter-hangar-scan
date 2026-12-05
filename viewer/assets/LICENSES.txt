@@ -1,0 +1,9 @@
+3D models used in the viewer (all BSD-3-Clause licensed, unmodified):
+- UR10e link meshes (collision set): Universal Robots, Universal_Robots_ROS2_Description
+  https://github.com/UniversalRobots/Universal_Robots_ROS2_Description  (meshes/ur10e/collision)
+- MiR250 base mesh: DFKI-NI mir_robot, mir_description/meshes/visual/mir_250_base.stl
+  https://github.com/DFKI-NI/mir_robot
+- Zivid 2+ camera mesh: Zivid zivid-ros, zivid_description/meshes/visual/zivid_2_plus.stl
+  https://github.com/zivid/zivid-ros
+Simplified (dimensioned from datasheets, labelled "simplified" in the viewer):
+- Livox Mid-360 (65 x 65 x 60 mm), Leica AT960 head on stand, MC250 top module, crane hook frame (custom, tentative design).
