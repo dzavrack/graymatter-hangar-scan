@@ -121,7 +121,7 @@ const HOME_Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
 // ------------------------------------------------------------------ meshes
 const [hangarG, bridgeG, trolleyG, objG, mirG, zivG, ...urG] = await Promise.all(
   ['data/hangar_fixed.stl', 'data/bridge.stl', 'data/trolley.stl', 'data/object.stl', '../../assets/mir250_base.stl', '../../assets/zivid2plus.stl',
-   ...['base', ...LINKS].map(n => `assets/ur10e_${n}.stl`)].map(loadSTL));
+   ...['base', ...LINKS].map(n => `../../assets/ur10e_${n}.stl`)].map(loadSTL));
 const UR = Object.fromEntries(['base', ...LINKS].map((n, i) => [n, urG[i]]));
 
 const gH = layer('Hangar', '#9aa3ad');

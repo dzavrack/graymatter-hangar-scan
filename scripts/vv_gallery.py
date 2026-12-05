@@ -19,7 +19,8 @@ exec(_src[_src.index("CASES = ["):_src.index("QUICK = ")], _ns); MATRIX = _ns["C
 GROUP = {"V2": "Invariance (moved / turned)", "V3": "Different objects", "V4": "Hard / negative cases",
          "V5": "Repeatability (noise seeds)", "V11": "Sensitivity (worse sensors, failures)", "FINAL": "Final 787 build"}
 page = (V / "index.html").read_text()
-page = page.replace('"./lib/', '"../../lib/').replace("'assets/", "'../../assets/")   # case pages live two folders down
+page = (page.replace('"./lib/', '"../../lib/').replace("'assets/", "'../../assets/")
+            .replace("`assets/", "`../../assets/"))   # case pages live two folders down (incl. the robot-arm models)
 
 
 def prepare(name, log):
