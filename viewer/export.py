@@ -71,11 +71,14 @@ def main():
     write_stl(D / "trolley.stl", br[trol])                            # drawn at the crane head's y, so the ropes visibly meet it
     src = Path(log["stl"]) if Path(log["stl"]).is_absolute() else ROOT / log["stl"]
     if not src.exists():                                              # moved folder / other machine: look next to the log
-        for cand in (Path(A.log).parent / src.name, Path(A.log).parent / "placed.stl", Path(A.log).parent / "object.stl"):
+        for cand in (Path(A.log).parent / src.name, Path(A.log).parent / "placed.stl", Path(A.log).parent / "object.stl",
+                     ROOT / "data" / src.name, ROOT / "data/test_objects" / src.name):   # or by name in the project's data folder
             if cand.exists(): src = cand; break
     if src.resolve() != (D / "object.stl").resolve(): shutil.copy(src, D / "object.stl")
     # ---- lidars ----
-    lp = Path(log.get("layout", "config/lidar_layout.json")); lay = json.load(open(lp if lp.is_absolute() else ROOT / lp))
+    lp = Path(log.get("layout", "config/lidar_layout.json"))
+    if not lp.is_absolute() or not lp.exists(): lp = ROOT / "config" / lp.name   # relative, or recorded on another machine
+    lay = json.load(open(lp))
     lidars = [dict(xyz=L["xyz"], yaw=L["yaw_deg"], roll=L["roll_deg"], mount=L.get("mount", ""),
                    anchor=nearest_on_mesh(np.array(L["xyz"], float), tri[~inb]).round(3).tolist())   # where its bracket meets the structure
               for L in lay["lidars"]]
