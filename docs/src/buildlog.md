@@ -1,6 +1,6 @@
 ---
 title: "Build Log: GrayMatter Hangar Scan Challenge"
-subtitle: "Everything we did, in order, and why · updated Fri Dec 4, 2026, 10:15 PM ET"
+subtitle: "Everything we did, in order, and why · updated Sat Dec 5, 2026, 3:10 PM ET"
 ---
 
 # Status at a glance
@@ -183,6 +183,13 @@ GrayMatter Hangar Project/
 - **787 re-run (9 lidars, all fixes):** 91.2% imaged, undersides 86.1%, 6 h 31 min, 0 collisions with the object or hangar, 0 lost lock.
 - **Robot-vs-robot check (V8)** built into every run (`sim/interference.py`). It found 10 real overlaps (floor robot vs its own cart) → **D24 / B27** keep-out rules for cart stations and floor routes.
 - **Rule 7 boundary test (V6)** `tests/test_boundary.py`; **alignment check (V7)** `scripts/v7_alignment.py`; **test matrix** `scripts/run_matrix.py` with new knobs in the scan (`--seed`, `--noise-x`, `--track-x`, `--drop-lidar`, `--crane-speed`); **README** written.
+
+### 24 · Final code, final build, live website (Sat 8 AM – 3 PM)
+- **Matrix found and fixed:** 30 cm part (filtered as noise; sides unseen), noise ×2 flooding detection (34 h scan), 30 m object not refused, 787 turned 180° losing its tail fin (crane-lidar scan points), 787 moved + turned crashing (out of memory in detection), robot contacts at a wall, I-beam channels (camera too high). Bugs B28–B39.
+- **David spotted in the viewer:** the crane "jumping around" (51 over-the-top detours, 1.25 h → fixed, −54 min) and **lidars floating 3–4 m off the galleries** (a step-6 geometry error → all moved onto the real rails, coverage re-checked). B36, B40.
+- **Final 787:** 90.1% within 3 mm, RMS 0.95 mm, 0.000% strays, 5 h 27 min, 0 collisions, 0 robot contacts; floor-vs-crane alignment PASS.
+- **Website live** on Hugging Face (Docker, CPU Upgrade): end-to-end upload → scan.ply → 3D playback tested. Two missing server libraries fixed on the way (S5).
+- **Docs:** BOM + write-up in GMR's sample format, interview sheet, updated V&V, bug log (41).
 ---
 
 # Next up
