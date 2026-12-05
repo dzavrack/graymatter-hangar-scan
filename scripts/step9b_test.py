@@ -17,7 +17,7 @@ from sim.scene import Scene
 from sim.sensors import Zivid
 from sim.robots import FloorRobot, CraneHead, trapezoid_time
 from sim.execute import execute, CHARGER
-from sim.interference import check as robots_clear
+from sim.interference import check as robots_clear, interlock
 from autonomy.reach import ARM_REACH
 from shared.hangar_geometry import BRIDGE_BOX
 KO_ROBOT = 2.2    # m: cart keep-out round a robot stop = arm reach 1.42 + mount 0.2 + cart radius 0.4 + 0.2 margin
@@ -72,6 +72,8 @@ P, N = surface_patches(per["pts"], per["org"])
 P, N, n_noise = drop_isolated(P, N)
 U, UN = infer_hidden(occ, P, N)                                          # hidden, downward-facing surface (hypotheses)
 SMALL = max(per["bmax"][:2] - per["bmin"][:2]) < 2.0                     # B32: small object -> sides + top of the detected box
+TAKE_TURNS = max(per["bmax"][:2] - per["bmin"][:2]) < 15.0                # B38: both robots would work the same few faces of a
+                                                                          #   small object (they met beside a wall): take turns
 if SMALL:
     BP, BN = box_face_patches(per["bmin"], per["bmax"]); U = np.vstack([U, BP]); UN = np.vstack([UN, BN])
     log(f"   small object (< 2 m): {len(BP)} side/top guesses added on the detected box so every side gets a view")
@@ -155,7 +157,13 @@ for rnd in range(1, A.rounds + 1):
     fr_start, cr_start = fr_pos.copy(), cr_pos.copy()                   # where each robot starts this round
     rf = execute("floor", fst, fv, scene, zivid, rng, floor_route, fb, fr_pos, 0.0, log, battery=fr_batt)
     rc = execute("crane", cst, cv, scene, zivid, rng, crane_route, cb, cr_pos, 0.0, log)
-    if fst: fr_pos = np.asarray(fst[-1]["pos"], float)
+    if TAKE_TURNS and rf["captures"] and rc["captures"]:                 # B38: small object -> one robot at a time
+        from sim.interference import _shift
+        _shift(rc, 0.0, rf["t_end"])                                    # crane starts once the floor robot has parked
+        log(f"   small object: robots take turns (crane starts after the floor robot parks, +{rf['t_end'] / 60:.0f} min)")
+    n_hold, t_hold = interlock(rf, rc, fr_start, cr_start)              # B37: crane holds if it would meet the floor robot
+    if n_hold: log(f"   fleet interlock: {n_hold} hold(s), {t_hold / 60:.1f} min in total (the shorter of crane-waits or floor-waits each time)")
+    if fst: fr_pos = np.r_[CHARGER, fst[-1]["pos"][2]].astype(float)          # B37: it parks at the charger after each round
     if cst: cr_pos = np.asarray(cst[-1]["pos"], float)
     both = bool(fv) and bool(cv)                                        # 1 cart is enough if only one robot works
     t_round = max(rf["t_end"], rc["t_end"]) if (A.carts == 2 or not both) else rf["t_end"] + rc["t_end"]   # 1 cart serving 2: serial (upper bound)

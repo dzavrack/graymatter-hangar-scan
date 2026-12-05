@@ -109,6 +109,11 @@ def execute(kind, stops, views, scene, zivid, rng, route, blocks, start, t0=0.0,
                 k = rng.choice(len(w), min(150, len(w)), replace=False); cloud_p.append(w[k].astype(np.float32)); cloud_t.append(np.full(len(k), t, np.float32))
         if battery is not None: battery.use(t - t_last)               # drain for the time spent on this stop
         t_last = t
+    if kind == "floor" and stops:                                     # B37: done -> park at the charger, out of the crane's way
+        dt, poly = route(pos, np.array(CHARGER))                       #   (an idle robot left at its last stop blocked the crane)
+        vlog.append(dict(type="move", t0=round(t, 2), t1=round(t + dt, 2), path=np.round(poly, 3).tolist(),
+                         frm=np.round(pos, 3).tolist(), to=[*CHARGER, pos[2]]))
+        t += dt; t_move += dt; polys.append(poly); events.append((t, kind, "parked at charger", list(CHARGER)))
     return dict(vlog=vlog, cloud_p=np.vstack(cloud_p) if cloud_p else np.zeros((0, 3), np.float32),
                 cloud_t=np.concatenate(cloud_t) if cloud_t else np.zeros(0, np.float32), t_end=t, t_move=t_move, t_arm=t_arm, t_cap=t_cap, wait_cart=wait_cart, captures=caps,
                 poses_true=np.array(poses_true), poses_est=np.array(poses_est), events=events, polys=polys,

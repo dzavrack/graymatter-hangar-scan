@@ -21,6 +21,7 @@ FOV_MARGIN = 0.8                   # plan with the central 80% of the image only
 HALF_FOV = np.arctan([FOV_MARGIN * 0.79 / 2 / 1.3, FOV_MARGIN * 0.66 / 2 / 1.3])   # half field of view used for planning (rad)
 MAX_INC = np.radians(60)           # steepest angle at which a patch still counts as covered
 CAND_CELL = 0.6                    # one candidate per 0.6 m of surface
+CAM_ZMIN = 0.25                    # lowest camera centre (m) (B39, Sat: was 0.4; an I-beam's side channels sit 2-38 cm up). Arm/camera floor gap checked in reach.py
 CLEAR_CAM = 0.35                   # camera must be this far (m) from anything not proven free
 UNDER_CAM_Z, UNDER_MAX = 2.2, 2.6  # undersides: camera height for the floor robot, longest standoff (m)
 FLOOR_CAM_Z = 2.5                  # highest camera position the floor robot reaches comfortably (m)
@@ -51,12 +52,12 @@ def candidates(P, Nrm, occ, hangar_dist):
     n_before = sum(len(c) for c in cams); fl_todo = todo.copy()
     for s in STANDOFFS:
         c = S + N * s
-        ok = fl_todo & (N[:, 2] > 0.3) & (c[:, 2] > 0.4) & (c[:, 2] <= FLOOR_CAM_Z) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
+        ok = fl_todo & (N[:, 2] > 0.3) & (c[:, 2] > CAM_ZMIN) & (c[:, 2] <= FLOOR_CAM_Z) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
         cams.append(c[ok]); dirs.append(-N[ok]); stand.append(np.full(ok.sum(), s)); fl_todo &= ~ok
     n_floor_only = sum(len(c) for c in cams) - n_before
     for s in STANDOFFS:                                               # try the long standoff first
         c = S + N * s
-        ok = todo & (c[:, 2] > 0.4) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
+        ok = todo & (c[:, 2] > CAM_ZMIN) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
         cams.append(c[ok]); dirs.append(-N[ok]); stand.append(np.full(ok.sum(), s)); todo &= ~ok
     # LOW SIDES (Sat 9:00 AM, B34): a side face close to the floor (a 30 cm part, wheels, a box's lower edge)
     # can't be seen straight-on: the camera would sit at its own height, below 0.4 m. Look DOWN onto it
@@ -64,11 +65,11 @@ def candidates(P, Nrm, occ, hangar_dist):
     low = (np.abs(N[:, 2]) < 0.5) & (S[:, 2] < 1.0)
     if low.any():
         nh = N[low, :2] / np.maximum(np.linalg.norm(N[low, :2], axis=1, keepdims=True), 1e-6)   # horizontal outward direction
-        for t in np.radians([35, 55]):
+        for t in np.radians([15, 35, 55]):                                # 15 deg (B39): sees INTO a channel under an overhang
             for sd in (1.3, 1.8):
                 u = np.c_[np.cos(t) * nh, np.full(len(nh), np.sin(t))]   # from patch: outward and up
                 c = S[low] + sd * u
-                ok = (c[:, 2] > 0.4) & (c[:, 2] <= FLOOR_CAM_Z) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
+                ok = (c[:, 2] > CAM_ZMIN) & (c[:, 2] <= FLOOR_CAM_Z) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
                 cams.append(c[ok]); dirs.append(-u[ok]); stand.append(np.full(ok.sum(), sd))
     # Undersides too high for the floor robot (e.g. outer wing, 5-7.5 m): OBLIQUE views from below
     # and to the side, so the camera (and the crane cables above it) can sit beyond the wing's edge.
@@ -83,7 +84,7 @@ def candidates(P, Nrm, occ, hangar_dist):
                 for sd in (1.6, 2.2, 2.6):
                     u = np.array([np.sin(t) * np.cos(a), np.sin(t) * np.sin(a), -np.cos(t)])   # from patch to camera
                     c = S[hi_down] + sd * u
-                    ok = (c[:, 2] > 0.4) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
+                    ok = (c[:, 2] > CAM_ZMIN) & (occ.clearance(c) > CLEAR_CAM) & (hangar_dist(c) > CLEAR_CAM)
                     cams.append(c[ok]); dirs.append(np.tile(-u, (ok.sum(), 1))); stand.append(np.full(ok.sum(), sd))
     C, Dd, St = np.vstack(cams), np.vstack(dirs), np.concatenate(stand)
     floor_only = np.zeros(len(C), bool); floor_only[n_before:n_before + n_floor_only] = True

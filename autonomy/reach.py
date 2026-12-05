@@ -14,6 +14,7 @@ from sim.robots import FloorRobot, CraneHead, ur10e_ik
 from sim.collision import _samples
 
 _SEED = {}                                    # last good joint angles per robot: a good starting guess for the next IK
+FLOOR_GAP = 0.05                              # B39: arm/camera never closer than this to the floor (m)
 MARGIN_FLOOR, MARGIN_CRANE = 0.15, 0.30      # extra clearance beyond the robot's own shape (m); crane more (sway)
 FLOOR_CAM_ZMAX, CRANE_CAM_ZMIN = 2.6, 1.5    # quick filters: who could possibly reach this height
 ARM_REACH = 1.30 + 0.12                      # UR10e reach + camera offset (m)
@@ -34,8 +35,10 @@ class HangarMap:
 
 def robot_clear(caps, occ, hangar, margin, floor_robot):
     """True if every capsule keeps 'margin' from the hangar and from anything not proven free."""
-    for a, b, r in caps:
+    for k, (a, b, r) in enumerate(caps):
         s = _samples(a, b)
+        if floor_robot and k >= 5 and (s[:, 2] - r).min() < FLOOR_GAP: return False   # B39: arm + camera keep 5 cm off the floor
+                                                                                        #   (caps 0-4 = base + column, on the floor by design)
         c_occ = occ.clearance(s, ignore_below_z=0.3 if floor_robot else None)
         if (c_occ - r).min() < margin or (hangar(s) - r).min() < margin: return False
     return True

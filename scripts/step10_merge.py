@@ -38,6 +38,7 @@ log(f"captures in the scan log: {len(PT):,}  ({A.npz})")
 scene = Scene(ROOT / "data/Hangar_model.stl", A.stl)                   # SIM: hangar + object
 zivid = Zivid(decimate=A.decimate)
 cam_x = PT[:, 0, 3]                                                    # camera x positions (to find captures per slab)
+FLOOR_CUT = 0.008                                                      # m: points this close to the floor plane are floor (hangar map)
 REACH = 2.7 + 1.0                                                      # a capture's points lie within ~2.7 m of the camera (+ margin)
 
 # ---- EVAL setup (dev only): true surface samples + distance engine ----
@@ -63,6 +64,8 @@ with open(bin_path, "wb") as fbin:
             w = _to_world(PE[i], p)                                       # AUTONOMY: placed with the TRACKED pose
             acc.add(w[(w[:, 0] >= s0 - MARGIN) & (w[:, 0] < s1 + MARGIN)])
         pts, cnt = acc.result()
+        keep = pts[:, 2] > FLOOR_CUT                                     # B41: drop the hangar FLOOR seen around the object
+        pts, cnt = pts[keep], cnt[keep]                                  #   (known map, not the object; stray points + RMS)
         own = (pts[:, 0] >= s0) & (pts[:, 0] < s1)                       # this slab's points only -> into the file
         pts[own].tofile(fbin); total += int(own.sum())
         # ---- EVAL (dev only) on this slab ----

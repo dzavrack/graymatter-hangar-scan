@@ -63,6 +63,21 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef1f4);
 const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 500); cam.up.set(0, 0, 1);
 cam.position.set(-55, -70, 45);
 const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0, 0, 4); ctl.update();
+ctl.zoomToCursor = true;                             // scroll zooms toward the mouse pointer, not the centre (David, Sat)
+ctl.screenSpacePanning = true;                       // right-drag pans parallel to the screen
+// Double-click anything (plane, robot, floor): rotation and zoom now centre on that point. Key R: back to the start view.
+const picker = new THREE.Raycaster();
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+renderer.domElement.addEventListener('dblclick', e => {
+  picker.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  const hit = picker.intersectObjects(scene.children, true).find(h => h.object.isMesh && !h.object.userData.noPick && shown(h.object));
+  if (hit) { ctl.target.copy(hit.point); ctl.update(); }
+});
+addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') { cam.position.set(-55, -70, 45); ctl.target.set(0, 0, 4); ctl.update(); } });
+const tip = document.createElement('div');
+tip.textContent = 'Scroll: zoom toward the mouse · Double-click: rotate around that point · Right-drag: pan · R: reset view';
+tip.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(255,255,255,.85);padding:4px 10px;border-radius:6px;font:12px -apple-system,Helvetica,Arial,sans-serif;color:#333;pointer-events:none;z-index:5';
+document.body.appendChild(tip);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(30, -40, 80); scene.add(sun);
 addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -104,16 +119,19 @@ const LINKS = ['shoulder', 'upperarm', 'forearm', 'wrist1', 'wrist2', 'wrist3'];
 const HOME_Q = [0, -1.57, 1.57, -1.57, -1.57, 0];
 
 // ------------------------------------------------------------------ meshes
-const [hangarG, bridgeG, objG, mirG, zivG, ...urG] = await Promise.all(
-  ['data/hangar_fixed.stl', 'data/bridge.stl', 'data/object.stl', 'assets/mir250_base.stl', 'assets/zivid2plus.stl',
+const [hangarG, bridgeG, trolleyG, objG, mirG, zivG, ...urG] = await Promise.all(
+  ['data/hangar_fixed.stl', 'data/bridge.stl', 'data/trolley.stl', 'data/object.stl', 'assets/mir250_base.stl', 'assets/zivid2plus.stl',
    ...['base', ...LINKS].map(n => `assets/ur10e_${n}.stl`)].map(loadSTL));
 const UR = Object.fromEntries(['base', ...LINKS].map((n, i) => [n, urG[i]]));
 
 const gH = layer('Hangar', '#9aa3ad');
-gH.add(new THREE.Mesh(hangarG, mat(0x9aa3ad, {transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide})));
+{ const hm = new THREE.Mesh(hangarG, mat(0x9aa3ad, {transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide}));
+  hm.userData.noPick = true; gH.add(hm);
+  gH.add(new THREE.LineSegments(new THREE.EdgesGeometry(hangarG, 35), new THREE.LineBasicMaterial({color: 0x6b7480, transparent: true, opacity: 0.45}))); }   // edges: galleries and rails read clearly        // see-through walls: double-click picks what is behind them
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 72), mat(0xd9dde2)); floor.position.z = -0.01; gH.add(floor);
 const gB = layer('Crane bridge', '#7a4b00');
 const bridge = new THREE.Mesh(bridgeG, mat(0x7a4b00, {transparent: true, opacity: 0.55})); gB.add(bridge);
+const trolley = new THREE.Mesh(trolleyG, mat(0x5a3600, {transparent: true, opacity: 0.8})); gB.add(trolley);   // moves along the bridge with the head
 const gO = layer('Object (true model)', '#c9ccd1');
 gO.add(new THREE.Mesh(objG, mat(0xc9ccd1, {transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false})));
 
@@ -158,6 +176,13 @@ for (const L of RUN.lidars) {
   const [x, y, z] = L.xyz;
   const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0325, 0.0325, 0.06, 24), mat(0x111111)); s.rotation.x = Math.PI / 2; s.position.set(x, y, z); gL.add(s);
   const mk = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), mat(0x111111, {transparent: true, opacity: 0.35})); mk.position.set(x, y, z); gL.add(mk);
+  if (L.anchor) {                                    // mount (David, Sat): orange clamp on the gallery rail / deck edge + bracket to the lidar
+    const a = new THREE.Vector3(...L.anchor), b = new THREE.Vector3(x, y, z);
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.08), mat(0xf28e2b)); clamp.position.copy(a); gL.add(clamp);
+    const d = a.distanceTo(b);
+    if (d > 0.03) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, d, 10), mat(0xf28e2b));
+      br.position.copy(a.clone().add(b).multiplyScalar(0.5)); br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); gL.add(br); }
+  }
   // inverted Mid-360: sees from 52 deg down to 7 deg up. Floor footprint: blind circle (r = h tan 38) to the 40 m range circle.
   const rBlind = z * Math.tan(38 * D2R), rFar = Math.sqrt(Math.max(0, 40 * 40 - z * z));
   for (const r of [rBlind, rFar]) {
@@ -289,6 +314,7 @@ function update() {
   // crane head (bridge follows x, ropes up to the trolley)
   const cs = state('crane', T), [cx, cy, cz] = cs.base;
   ch.frame.position.set(cx, cy, cz - 0.3); bridge.position.set(cx - RUN.bridge_home_x, 0, 0);
+  trolley.position.set(cx - RUN.bridge_home_x, cy - (RUN.trolley_home_y || 0), 0);
   ropeG.setFromPoints([new THREE.Vector3(cx, cy, cz), new THREE.Vector3(cx, cy, 19.5)]); ch.lidar.position.set(cx + 0.45, cy + 0.45, cz - 0.65);
   ch.arm.pose(mul(M(cx, cy, cz), M(0, 0, -0.6), Rx(Math.PI)), cs.q);
   // tracker carts

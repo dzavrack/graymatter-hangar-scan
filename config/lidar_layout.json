@@ -1,11 +1,11 @@
 {
- "layout": "ilp-9 (chosen Fri 3:59 PM, Decision D22: crane-head lidar covers tall objects; proven minimum)",
+ "layout": "ilp-9 (chosen Fri 3:59 PM, Decision D22: crane-head lidar covers tall objects; proven minimum) | Sat Dec 5 12:55: moved onto the real gallery edge (B40)",
  "lidars": [
   {
    "mount": "6m-rail",
    "xyz": [
     -12.5,
-    30.2,
+    34.2,
     6.6
    ],
    "yaw_deg": -67.51498013016032,
@@ -15,7 +15,7 @@
    "mount": "6m-rail",
    "xyz": [
     -7.5,
-    -30.2,
+    -34.2,
     6.6
    ],
    "yaw_deg": 76.05307178242975,
@@ -24,7 +24,7 @@
   {
    "mount": "6m-rail",
    "xyz": [
-    35.2,
+    38.1,
     -15.0,
     6.6
    ],
@@ -34,7 +34,7 @@
   {
    "mount": "6m-rail",
    "xyz": [
-    -35.2,
+    -38.1,
     12.5,
     6.6
    ],
@@ -45,7 +45,7 @@
    "mount": "6m-under",
    "xyz": [
     15.0,
-    30.2,
+    34.3,
     5.6
    ],
    "yaw_deg": -116.4130733385141,
@@ -54,7 +54,7 @@
   {
    "mount": "6m-under",
    "xyz": [
-    35.2,
+    38.2,
     10.0,
     5.6
    ],
@@ -64,7 +64,7 @@
   {
    "mount": "12m-rail",
    "xyz": [
-    35.2,
+    38.1,
     0.0,
     12.6
    ],
@@ -75,7 +75,7 @@
    "mount": "12m-under",
    "xyz": [
     -22.5,
-    -30.2,
+    -34.3,
     11.6
    ],
    "yaw_deg": 53.31266927588591,
@@ -84,7 +84,7 @@
   {
    "mount": "12m-under",
    "xyz": [
-    -35.2,
+    -38.2,
     -17.5,
     11.6
    ],

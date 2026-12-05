@@ -129,12 +129,18 @@ def crane_move(occ, a, b):
     v1 only went up, and under a wing "up" is blocked, so it fell straight to the top: ~100 s each, 51 times
     on the 787 (1.25 h of a 6.5 h scan) - and that top path was not even checked. Every leg is now checked;
     if nothing is proven clear the move goes over the top and is counted. Returns (time s, detour flag)."""
+    # Clearance needed along the way (B36 v2): 0.75 m for the frame and 0.5 m for the folded arm, but never more
+    # than the stops themselves have (minus 5 cm), with a floor of 25 / 20 cm. Stops are already proven safe with
+    # the full robot model; v1 demanded more in transit than at the stops, so under a wing EVERY path "failed"
+    # at its first point and 47 moves still went over the top unchecked.
+    a, b = tuple(map(float, a)), tuple(map(float, b)); ends = np.array([a, b], float)
+    thr_f = float(np.clip(occ.clearance(ends - [0, 0, 0.3]).min() - 0.05, 0.25, 0.75))
+    thr_a = float(np.clip(occ.clearance(ends - [0, 0, 1.0]).min() - 0.05, 0.20, 0.50))
     def clear(p, q):
         s = np.linspace(0, 1, max(2, int(np.linalg.norm(np.subtract(q, p)) / 0.25)))[:, None]
         seg = np.asarray(p, float) + s * np.subtract(q, p)
-        return occ.clearance(seg - [0, 0, 0.3]).min() > 0.75 and occ.clearance(seg - [0, 0, 1.0]).min() > 0.5   # frame, folded arm
+        return occ.clearance(seg - [0, 0, 0.3]).min() > thr_f and occ.clearance(seg - [0, 0, 1.0]).min() > thr_a   # frame, folded arm
     def t(path): return sum(CraneHead(*path[k]).move_time(*path[k + 1]) for k in range(len(path) - 1))
-    a, b = tuple(map(float, a)), tuple(map(float, b))
     if clear(a, b): return CraneHead(*a).move_time(*b), False
     zlo, zhi = min(a[2], b[2]), max(a[2], b[2]); Z0, Z1 = CraneHead.Z_MIN, CraneHead.Z_MAX
     paths = [[a, (b[0], a[1], a[2]), b], [a, (a[0], b[1], a[2]), b]]            # L-shapes (bridge first / trolley first)
