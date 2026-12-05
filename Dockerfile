@@ -3,8 +3,8 @@
 #   docker build -t hangar-scan .   &&   docker run -p 7860:7860 hangar-scan   ->   http://localhost:7860
 FROM python:3.12-slim
 
-# Open3D needs these system libraries even without a screen (OpenGL + OpenMP)
-RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libgomp1 libegl1 libx11-6 \
+# Open3D needs these system libraries even without a screen (OpenGL, OpenMP, libusb: same as setup issue S2 on the Mac)
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libgomp1 libegl1 libx11-6 libusb-1.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Hugging Face runs containers as user 1000; give that user the app folder (jobs/ is written at run time)
