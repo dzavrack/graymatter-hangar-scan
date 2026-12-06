@@ -5,13 +5,14 @@
 # Datasheet values checked against the linked manufacturer pages on Sat Dec 5, 2026.
 # Only the 'sim' values are read by the code; the 'datasheet' values document the source.
 
-perception_sensor_count: 18   # Rule 4 limit: 20. Counted per GMR's official clarification (Fri 2:49 PM):
+perception_sensor_count: 19   # Rule 4 limit: 20. Counted per GMR's official clarification (Fri 2:49 PM):
 #   Livox Mid-360: 9 wall + 1 crane head ............................. 10
 #   Zivid 2+ MR130 (floor robot + crane head) ......................... 2
 #   Leica AT960 + T-Mac: first tracker + one T-Mac = 1 unit;
 #     2nd AT960 = +1, 2nd T-Mac = +1 ................................... 3
 #   MiR250 bases (floor robot MC250 + 2 tracker carts): 1 each ........ 3
-#                                                              total  18  (2 spare)
+#   SICK microScan3 safety scanner on the crane head (counted conservatively) 1
+#                                                              total  19  (1 spare)
 # Floor-robot Mid-360 DROPPED (Fri 12:11). Wall lidars 12 -> 11 (Fri 2:52) -> 9 (Fri 3:59, proven minimum once the 8/15 m rules moved to the crane-head lidar).
 
 sensors:
