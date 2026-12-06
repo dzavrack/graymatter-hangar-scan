@@ -77,13 +77,3 @@ David asked whether two lidars could sit elsewhere. Both moves were simulated wi
 | L6 moved up **under the 12 m deck, stacked with L7** | 98.7% | 96.3% | **3.6%** | **east-wall strip**: L6 and L7 now share the same 9–10 m blind circle, so the floor at their feet has no second view; the 6 m deck also blocks a 12 m mount's view of the floor beneath it |
 
 **Why height matters even though every mount is "above the catwalk":** the 6 m deck sits *between* a 12 m mount and the floor near the wall, and a higher mount has a bigger blind circle. L6 is low precisely to see the floor that L7 (high) cannot.
-
-# 5 · Questions a reviewer may ask
-
-**Why isn't it symmetric?** The solver only minimises the count. The hangar itself isn't symmetric (stair tower in the northeast corner). A symmetric layout needs at least **12** (proven in Step 6).
-
-**Why not 8?** The solver **proves** no 8-lidar arrangement meets the rules: with any 8, some floor spots have only one view or one good view.
-
-**What if one lidar fails?** Every floor spot is still seen by at least one lidar (the rules demand two), so detection continues; the second view is the redundancy. The planner also treats unseen space as blocked, so a failed lidar makes the robots more cautious, not less safe.
-
-**Why did the count go 12 → 11 → 9?** 12: symmetric minimum with the tall-object rules. 11: solver minimum, needed once GMR ruled that each MiR250 base and each extra tracker/T-Mac counts (12 put us at 21 of 20). 9: the crane-head lidar took over the tall-object rules, so the wall lidars only need to cover the floor and lower levels. **Sensor total: 18 of 20**, or 19 of 20 with the crane-head safety scanner counted conservatively (as in the BOM).

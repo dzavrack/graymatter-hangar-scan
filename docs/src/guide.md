@@ -191,7 +191,7 @@ reflector nests (surveyed) → tracker locates itself → tracker measures T-Mac
 
 ---
 
-# 7 · Assumptions and open questions
+# 7 · Assumptions
 
 - **Crane speeds:** not given in the brief → values from the US DoD crane guide spec (UFGS 41 22 13.14): bridge 0.75, trolley 0.30, hoist 0.25 m/s (Decision D20).
 - **Object height:** the object must fit under the crane bridge (top below 18.9 m); a taller object is refused before anything moves. The head steps aside to cross tall features (Decision D16).
