@@ -1,6 +1,5 @@
 ---
 title: "Lidar Placement Rationale: the 9 Wall Lidars"
-subtitle: "Why each search lidar is exactly where it is · GrayMatter Hangar Scan Challenge · Fri Dec 4, 2026"
 ---
 
 # 1 · How the positions were chosen

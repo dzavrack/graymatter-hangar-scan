@@ -1,6 +1,5 @@
 ---
 title: "Build Log: GrayMatter Hangar Scan Challenge"
-subtitle: "Everything we did, in order, and why · updated Sat Dec 5, 2026, 3:10 PM ET"
 ---
 
 # Status at a glance

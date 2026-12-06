@@ -1,6 +1,5 @@
 ---
 title: "Design Decisions & Equipment Rationale"
-subtitle: "GrayMatter Hangar Scan Challenge · every choice, every option considered, and why · v6, Fri Dec 4, 2026, 10:15 PM ET"
 ---
 
 # How to use this document

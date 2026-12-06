@@ -1,6 +1,5 @@
 ---
 title: "System Guide: the Hangar Scan Robotic System"
-subtitle: "Every part, what it does, how the parts work together · updated Sat Dec 5, 2026, 9:00 PM ET (as submitted)"
 ---
 
 # 1 · The whole system in one picture

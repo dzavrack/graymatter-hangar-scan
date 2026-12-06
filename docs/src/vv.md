@@ -1,9 +1,6 @@
 ---
 title: "Verification & Validation Plan and Requirements Traceability"
-subtitle: "GrayMatter Hangar Scan Challenge · every requirement, where it is met, and the evidence · v5 Sat Dec 5, 2026, 9:00 PM ET (final, as submitted)"
 ---
-
-**Purpose.** Prove, with evidence a reviewer can check, that the system meets every rule in the Brief and the FAQ, and that it works on objects it has never seen. GMR judges with **10 hidden test objects** (5 through our link, 5 from the repo), so generalisation is the main risk.
 
 **Status key:** ✅ verified with evidence · 🔶 built, evidence pending · ⏳ not built yet
 
