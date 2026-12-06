@@ -3,12 +3,12 @@ title: "Bug & Fix Log: GrayMatter Hangar Scan Challenge"
 subtitle: "Every defect found, how it was found, its root cause, the fix, and how the fix was verified · updated Sat Dec 5, 2026, 2:20 PM ET"
 ---
 
-**Why this log exists:** a simulation can look right and be wrong. Each entry below was caught by a test, a graphic, or a question, not by luck. The pattern worth noting for the report: most bugs were found by **comparing against ground truth in test-only code** (allowed by the rules) or by **looking at a picture of the result**.
+**Why this log exists:** a simulation can look right and be wrong. The pattern worth noting for the report: most bugs were found by **comparing against ground truth in test-only code** (allowed by the rules) or by **looking at a picture of the result**.
 
 | | |
 |---|---|
-| **Entries** | 26 bugs + 4 setup issues |
-| **Status** | 26 fixed and verified |
+| **Entries** | 41 bugs + 6 setup issues |
+| **Status** | 31 fixed and verified; 10 fixed, final re-run pending (B27 to B36) |
 
 # Summary
 
