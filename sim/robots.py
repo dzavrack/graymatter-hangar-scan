@@ -14,7 +14,7 @@ from sim.poses import pose, rot_zyx
 UR10E_D = [0.1807, 0.0, 0.0, 0.17415, 0.11985, 0.11655]    # link offsets d (m)
 UR10E_A = [0.0, -0.6127, -0.57155, 0.0, 0.0, 0.0]           # link lengths a (m)
 UR10E_ALPHA = [np.pi / 2, 0.0, 0.0, np.pi / 2, -np.pi / 2, 0.0]   # link twists (rad)
-UR10E_SPEED = np.radians([120, 120, 180, 180, 180, 180])    # max joint speeds (deg/s -> rad/s), UR10e datasheet - VERIFY
+UR10E_SPEED = np.radians([120, 120, 180, 180, 180, 180])    # max joint speeds (deg/s -> rad/s), UR10e technical specifications
 UR10E_ACC = np.radians([180] * 6)                           # joint acceleration used for timing (assumed, conservative)
 SPEED_SCALE = 0.5                                           # run at 50% of max near the aircraft (cobot practice)
 UR10E_LIMIT = 2 * np.pi                                     # every UR10e joint: +-360 deg
@@ -122,7 +122,7 @@ class FloorRobot:
     def __init__(self, x=0.0, y=0.0, yaw=0.0):
         self.x, self.y, self.yaw = x, y, yaw  # base position and heading on the floor
         self.q = np.array([0, -1.57, 1.57, -1.57, -1.57, 0.0])   # arm "home" pose
-        self.battery = Battery(runtime_h=4.5, charge_h=1.5)       # MC250 running time 4.5 h; charge 1.5 h ASSUMED - VERIFY
+        self.battery = Battery(runtime_h=4.5, charge_h=1.5)       # MC250 running time 4.5 h; charge 1.5 h (conservative: datasheet 20-80% in 40 min)
     def base_pose(self): return pose([self.x, self.y, 0.0], yaw_deg=np.degrees(self.yaw))
     def arm_base(self): return self.base_pose() @ pose(self.ARM_MOUNT)
     def drive_time(self, x, y, yaw):
@@ -179,7 +179,7 @@ class TrackerCart:
     VMAX, AMAX = 1.2, 0.5
     def __init__(self, x=0.0, y=0.0):
         self.x, self.y = x, y
-        self.battery = Battery(runtime_h=13.0, charge_h=1.5)    # MiR250: 13 h at full load; charge ASSUMED - VERIFY
+        self.battery = Battery(runtime_h=13.0, charge_h=1.5)    # MiR250: 13 h at full load; charge 1.5 h (conservative: datasheet 10-90% in 70 min)
     def head(self): return np.array([self.x, self.y, self.HEAD_HEIGHT])
     def capsules(self):
         return [(np.array([self.x, self.y, 0.42]), np.array([self.x, self.y, self.HEAD_HEIGHT]), 0.40)]   # bottom 2 cm above floor

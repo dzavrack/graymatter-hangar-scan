@@ -2,7 +2,8 @@
 # Rule 2: real FOV, range, resolution and noise for each product, with a datasheet link.
 # "datasheet" = manufacturer value. "sim" = value the simulator uses.
 # Per the brief ("realistic tolerances, not best-case"), sim noise = 1.5 x datasheet.
-# Values marked VERIFY are placeholders until checked against the PDF datasheet.
+# Datasheet values checked against the linked manufacturer pages on Sat Dec 5, 2026.
+# Only the 'sim' values are read by the code; the 'datasheet' values document the source.
 
 perception_sensor_count: 18   # Rule 4 limit: 20. Counted per GMR's official clarification (Fri 2:49 PM):
 #   Livox Mid-360: 9 wall + 1 crane head ............................. 10
@@ -25,7 +26,10 @@ sensors:
     points_per_second: 200000
     frame_rate_hz: 10
     scan_pattern: non-repetitive
-    noise_1sigma_m: {datasheet: 0.02, sim: 0.03}     # VERIFY
+    noise_1sigma_m: {datasheet: 0.02, sim: 0.03}     # datasheet: <= 2 cm range precision (1 sigma @ 10 m)
+    angular_precision_deg: 0.15
+    power_w: 6.5
+    time_sync: IEEE 1588-2008 PTPv2
     weight_kg: 0.265
 
   - id: lidar_crane            # APPROVED Fri 12:11: maps the top of the hangar (above the
@@ -41,18 +45,21 @@ sensors:
     datasheet: https://www.zivid.com/zivid-2-plus-mr130
     working_distance_m: {min: 0.8, optimal_min: 1.0, optimal_max: 1.6, max: 2.7}
     fov_m_at_1_3m: [0.79, 0.66]
-    resolution_px: [2448, 2048]        # 5 MP sensor — VERIFY exact pixel grid
+    resolution_px: [2448, 2048]        # 5 MP (Stemmer Imaging product page)
     spatial_resolution_mm_at_1_3m: 0.32
     capture_time_s: 0.15
-    noise_1sigma_mm: {datasheet: 0.2, sim: 0.3}       # VERIFY (not on product page)
+    noise_1sigma_mm: {datasheet: 0.21, sim: 0.3}      # datasheet: point precision 210 um (zivid.com/compare-and-select-3d); sim ~1.5x
     max_incidence_deg: 70        # sim: drop points at steeper angles
-    weight_kg: 1.0               # VERIFY (Zivid 2+ family ~1 kg)
+    weight_kg: 1.0               # Stemmer Imaging product page
 
   - id: tracker                # pose reference for each Zivid (Rule 8)
     product: Leica Absolute Tracker AT960-XR (6DoF to 30 m; the MR model reaches only 10 m)
     quantity: 2                # one per tracked probe so both scanners work in parallel
     datasheet: https://hexagon.com/products/leica-absolute-tracker-at960
-    measurement_volume_m: {3d_diameter: 160, 6dof_range_with_tmac: 30}
+    measurement_volume_m: {3d_diameter: 160, 6dof_diameter: 60, 6dof_range_with_tmac: 30}   # AT960-XR
+    accuracy_um: "15 + 6 per metre"   # MPE, hexagon.com AT960 specifications
+    output_rate_hz: 1000
+    fov_deg: {horizontal: 360}         # head rotates; the T-Mac sets the usable angle (below)
     notes: needs line of sight to its T-Mac; one tracker follows one probe at a time
 
   - id: tmac                   # 6DoF target rigidly mounted next to each Zivid
@@ -70,10 +77,10 @@ robots:
   - id: floor_robot
     product: MiR MC250 mobile cobot (MiR250 base + Universal Robots UR10e)
     datasheet: https://www.konicaminolta.com.au/?p=15378
-    base: {max_speed_mps: 2.0, payload_kg: 186, running_time_h: 4.5, charge_h: VERIFY}
-    arm:  {product: Universal Robots UR10e, reach_m: 1.3, payload_kg: 12.5, weight_kg: 33.3,
+    base: {max_speed_mps: 2.0, payload_kg: 186, running_time_h: 4.5, charge_20_80_pct_min: 40}   # sim uses a conservative 1.5 h full charge
+    arm:  {product: Universal Robots UR10e, reach_m: 1.3, payload_kg: 12.5, weight_kg: 33.5, repeatability_mm: 0.05, mounting: any orientation,
            datasheet: https://www.universal-robots.com/manuals/latest/en/datasheets/ur10e/,
-           joint_speed_deg_s: [120, 120, 180, 180, 180, 180]}   # VERIFY
+           joint_speed_deg_s: [120, 120, 180, 180, 180, 180]}   # UR10e technical specifications
     payload: [zivid, tmac]           # navigation uses the MiR250's built-in safety scanners + 3D cameras
   - id: crane_head
     carrier: existing hangar overhead bridge crane (in hangar STL; not in BOM)
