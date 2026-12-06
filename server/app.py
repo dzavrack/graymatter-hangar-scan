@@ -118,7 +118,7 @@ def job(jid: str):
     if s["status"] == "done":
         mb = (d / "scan.ply").stat().st_size / 1e6
         links = (f'<p><a href="/job/{jid}/scan.ply"><b>Download scan.ply</b></a> ({mb:,.0f} MB) · '
-                 f'<a href="/job/{jid}/viewer/">Open the 3D playback</a> · <a href="/job/{jid}/report">Reports</a></p>')
+                 f'<a href="/job/{jid}/viewer/" target="_blank" rel="noopener">Open the 3D playback</a> · <a href="/job/{jid}/report">Reports</a></p>')
     refresh = "" if s["status"] in ("done", "failed", "refused") else '<meta http-equiv="refresh" content="15">'
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8">{refresh}<title>Job {jid}</title>
 <style>body{{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:900px;margin:30px auto;padding:0 16px}}
