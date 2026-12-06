@@ -1,6 +1,6 @@
 ---
 title: "Verification & Validation Plan and Requirements Traceability"
-subtitle: "GrayMatter Hangar Scan Challenge · every requirement, where it is met, and the evidence · v4 Sat Dec 5, 2026, 3:10 PM ET (final code results)"
+subtitle: "GrayMatter Hangar Scan Challenge · every requirement, where it is met, and the evidence · v5 Sat Dec 5, 2026, 9:00 PM ET (final, as submitted)"
 ---
 
 **Purpose.** Prove, with evidence a reviewer can check, that the system meets every rule in the Brief and the FAQ, and that it works on objects it has never seen. GMR judges with **10 hidden test objects** (5 through our link, 5 from the repo), so generalisation is the main risk.
@@ -13,35 +13,35 @@ subtitle: "GrayMatter Hangar Scan Challenge · every requirement, where it is me
 
 | Rule | Requirement | Where it is met | Evidence | Status |
 |--|-------------|-------------|-------------|--|
-| 1 | Real, commercially available hardware | Livox Mid-360, Zivid 2+ MR130, Leica AT960 + T-Mac, MiR MC250 / MiR250, UR10e; hangar crane | Decision Record D1–D11; BOM with sources | 🔶 BOM v4 pending |
-| 2 | Real specs in the simulation; sensor config file with datasheet links | `config/sensors.yaml`; robot speeds/limits in `sim/robots.py` | Datasheet links in config; VERIFY values to be closed (V10) | 🔶 |
-| 3 | Real battery life and charge time | `sim/robots.py` Battery; charging trips in `sim/execute.py` | Runs report charges (0 needed so far); B22 fixed | 🔶 test with a long scan (V5) |
-| 4 | ≤ 20 perception sensors (GMR ruling) | 9 + 1 Mid-360, 2 Zivid, 3 tracker/T-Mac units, 3 MiR250 | **18 of 20** (D21, D22); count in sensor config | ✅ |
+| 1 | Real, commercially available hardware | Livox Mid-360, Zivid 2+ MR130, Leica AT960 + T-Mac, MiR MC250 / MiR250, UR10e; hangar crane | Decision Record D1–D11; BOM with a source for every line | ✅ |
+| 2 | Real specs in the simulation; sensor config file with datasheet links | `config/sensors.yaml`; robot speeds/limits in `sim/robots.py` | Datasheet link for every sensor; values checked against them (V10) | ✅ |
+| 3 | Real battery life and charge time | `sim/robots.py` Battery; charging trips in `sim/execute.py` | MC250 4.5 h and MiR250 13 h from datasheets, conservative 1.5 h charge; every run logs charge trips; B22 fixed | ✅ |
+| 4 | ≤ 20 perception sensors (GMR ruling) | 9 + 1 Mid-360, 2 Zivid, 3 tracker/T-Mac units, 3 MiR250 | **19 of 20**: 18 + the crane-head safety scanner, counted conservatively (D21, D22); count in sensor config | ✅ |
 | 5 | Any platforms | Wheeled mobile manipulator + crane-hung arm + tracker carts | Decision Record | ✅ |
-| 6 | Any simulator; runs behind the link AND locally | Own raycasting simulator (Open3D) | Runs locally on David's Mac; link: Step 11 | 🔶 link pending |
-| 7 | **No STL shortcuts** (instant DQ) | Only `sim/` and `eval/` open the object STL | **Automated boundary test (V6)**: `tests/test_boundary.py` | 🔶 built, run pending |
+| 6 | Any simulator; runs behind the link AND locally | Own raycasting simulator (Open3D) | Live at dzavrack-hangar-scan.hf.space (V12); fresh-clone local run (V13) | ✅ |
+| 7 | **No STL shortcuts** (instant DQ) | Only `sim/` and `eval/` open the object STL | **Automated boundary test (V6)**: `tests/test_boundary.py` | ✅ PASS |
 | 8 | No ground-truth poses | Autonomy gets lidar poses from ICP (1–2 mm), camera poses from the tracker (+ noise), robot poses with error | `sim/execute.py` hands autonomy only estimated poses | ✅ (also covered by V6) |
-| 9 | We register and merge | `autonomy/merge.py` (tracker poses + 4 mm grid merge) | Step 10 score; cross-platform alignment (V7) | 🔶 Step 10 run pending |
-| 10 | Fully autonomous, no per-object tuning | One pipeline, fixed parameters for every object | Test matrix runs with no changes (V3) | 🔶 |
-| 11 | Don't touch the object | Clearance margins vs maps; true-collision check every view | **0 collisions** on every run so far (787, box, tank) | ✅ (re-checked in V3) |
-| 12 | Clear sim / autonomy boundary; code review | Folder split `sim/ autonomy/ shared/ eval/`; package docstrings | Boundary test (V6); code comments | 🔶 |
-| 13 | Priced BOM, sources, premium justified in Notes | BOM v4 (Step 13) | — | ⏳ |
+| 9 | We register and merge | `autonomy/merge.py` (tracker poses + 4 mm grid merge) | 787: 90.1% within 3 mm, RMS 0.95 mm; cross-platform alignment 0.52 mm (V7) | ✅ |
+| 10 | Fully autonomous, no per-object tuning | One pipeline, fixed parameters for every object | Test matrix runs with no changes (V3) | ✅ |
+| 11 | Don't touch the object | Clearance margins vs maps; true-collision check every view | **0 collisions** on every run, incl. the final 787 and the whole test matrix | ✅ |
+| 12 | Clear sim / autonomy boundary; code review | Folder split `sim/ autonomy/ shared/ eval/`; package docstrings | Boundary test (V6); code comments | ✅ |
+| 13 | Priced BOM, sources, premium justified in Notes | BOM and System Write-up PDF | 27 lines, each with a source; datasheet justification in Notes | ✅ |
 | 14–15 | AI tools / open services allowed | — | — | ✅ |
-| 16 | Show the real system (models, joints, paths, FOVs, fiducials) | 3D viewer (Steps 11–12) | Viewer checklist (V9) | ⏳ |
-| 17 | Detect, show and log collisions | `sim/execute.py` true-collision check + run log | Logged in timeline; shown in viewer (Step 12) | 🔶 display pending |
+| 16 | Show the real system (models, joints, paths, FOVs, fiducials) | 3D playback viewer (local and on the website) | Viewer checklist (V9); demo video | ✅ |
+| 17 | Detect, show and log collisions | `sim/execute.py` true-collision check + run log | Counted in every run log; shown red in the viewer | ✅ |
 
 ## 1.2 FAQ requirements
 
 | FAQ item | Where | Status |
 |--|-------------|--|
-| Real product models (URDF etc.), no boxes | Viewer: official UR10e meshes downloaded; MiR, Zivid, Mid-360, AT960 models to source | ⏳ |
-| Show each robot's trajectory, planned and executed | Timeline log has every move; viewer draws them | ⏳ |
-| Show lidars, cameras, fiducials, FOV while recording | Viewer | ⏳ |
+| Real product models (URDF etc.), no boxes | Viewer: official UR10e meshes, MiR250 base and Zivid 2+ models; lidars, trackers and carts drawn as simple shapes at their real mounts | ✅ |
+| Show each robot's trajectory, planned and executed | Viewer draws every path (solid = done, dashed = planned) | ✅ |
+| Show lidars, cameras, fiducials, FOV while recording | Viewer layers: lidars + fields of view, camera field of view at each capture, reflector nests | ✅ |
 | Low frame rate OK, times from real speeds | Timing from real/assumed-and-sourced speeds | ✅ |
-| Detect, show, log collisions (object, hangar, other robot) | Object + hangar: ✅ each view. Robot vs robot: **now checked in every run** on a shared clock (V8); first check found real overlaps, fixed (D24, B27) | 🔶 re-run pending |
-| Simulator may use the STL; planner/registration may not | Boundary (V6) | 🔶 |
+| Detect, show, log collisions (object, hangar, other robot) | Object + hangar: ✅ each view. Robot vs robot: **now checked in every run** on a shared clock (V8); first check found real overlaps, fixed (D24, B27, B37, B38) | ✅ 0 contacts (V8) |
+| Simulator may use the STL; planner/registration may not | Boundary (V6) | ✅ |
 | Planned contact declared | None planned (write-up) | ✅ |
-| Tracker and each T-Mac in BOM and sensor config | Config ✅; BOM pending | 🔶 |
+| Tracker and each T-Mac in BOM and sensor config | Config and BOM | ✅ |
 
 ## 1.3 Scoring criteria
 
@@ -49,9 +49,9 @@ subtitle: "GrayMatter Hangar Scan Challenge · every requirement, where it is me
 |--|-------------|-------------|
 | Coverage at 3 mm (30%) | Two scanners, re-planning, 4 mm merge grid | Step 10 score; test matrix |
 | Creative hardware (25%) | Crane as a free robot, tracker carts, sensor-budget optimisation | Decision Record, Lidar Placement Rationale |
-| Time to full scan (20%) | Overlap planning, floor-first, sourced crane speeds | 787: 6 h 30; box 4 min; tank 29 min |
+| Time to full scan (20%) | Overlap planning, floor-first, sourced crane speeds | 787: 5 h 27; vehicle 9 min; tank 41 min |
 | Output quality (10%): RMS, **alignment between platforms**, even density | Tracker poses in one frame; grid merge = even density | RMS (Step 10); **cross-platform alignment (V7)**; density histogram |
-| Presentation (15%) | Viewer, heatmap, BOM + write-up, demo video | Steps 11–14 |
+| Presentation (15%) | Viewer, V&V gallery, BOM + write-up, demo video | Live site, `viewer/vv.html`, BOM PDF, video |
 
 # 2 · Verification & validation tests
 
@@ -67,12 +67,12 @@ Pass criteria are written **before** the runs.
 | V6 | **Rule 7 boundary test**: record every file opened during a real small job (scan + merge) | Object STL opened only by `sim/`, `eval/`, viewer, test harness; also a static check that `autonomy/` never imports `sim.scene`/`sim.sensors`/`sim.execute`/`eval` | ✅ **PASS** (Fri 9:45 PM): object STL opened only by `sim/scene.py` (2×); static check clean |
 | V7 | **Cross-platform alignment** (no truth used) | Median gap within 1.5× same-platform gap; 95% under 3 mm | ✅ **PASS**: floor-vs-crane 0.52 mm vs same-platform 0.47 mm; 95% at 1.76 mm |
 | V8 | **Robot-vs-robot collision** (shared clock) | 0 contacts | ✅ final 787: 0 (closest 30 cm); all matrix cases 0. Fixes: cart keep-outs, parking, interlock, taking turns (B27, B37, B38) |
-| V9 | **Viewer checklist** vs Rule 16 + FAQ | Every item visible in the demo | ⏳ |
-| V10 | **Spec check**: values marked VERIFY | Each matched to a datasheet, link in config | ⏳ |
+| V9 | **Viewer checklist** vs Rule 16 + FAQ | Every item visible in the demo | ✅ all layers in the playback and the demo video |
+| V10 | **Spec check**: values marked VERIFY | Each matched to a datasheet, link in config | ✅ (Sat Dec 5): no placeholders left |
 | V11 | **Sensitivity**: noise ×2, tracker error ×3, wall lidar failed, crane 25% slower | ≥ 90%; detection still works | ✅ tank 99.9–100% in all four; 787 noise ×2 92.7%, lidar failed 92.0% |
 | V12 | **Output format + website round trip** | scan.ply loads, metres, hangar frame; website upload → download | ✅ Live at dzavrack-hangar-scan.hf.space: vehicle job ran end to end, 42 MB scan.ply downloaded, 3D playback loads with no errors |
-| V13 | **Fresh-clone test**: empty folder, install from `requirements.txt`, follow only the README | Full run produces scan.ply with no extra steps | 🔶 README + requirements written; test pending |
-| V14 | **Independent review**: a reviewer who hasn't seen the work checks code + write-up against the Brief | All findings fixed or answered | ⏳ |
+| V13 | **Fresh-clone test**: empty folder, install from `requirements.txt`, follow only the README | Full run produces scan.ply with no extra steps | ✅ PASS (Sat Dec 5): cloned into an empty folder, installed from `requirements.txt`, ran a test object end to end |
+| V14 | **Independent review**: a reviewer who hasn't seen the work checks code + write-up against the Brief | All findings fixed or answered | ⏳ not done before submission |
 | V15 | Bug and Fix Log kept current | Every defect logged | ✅ 41 bugs + 6 setup issues |
 
 # 3 · Gaps this matrix exposed, and what was done

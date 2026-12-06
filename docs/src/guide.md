@@ -1,6 +1,6 @@
 ---
 title: "System Guide: the Hangar Scan Robotic System"
-subtitle: "Every part, what it does, how the parts work together · Fri Dec 4, 2026, 11:30 AM ET"
+subtitle: "Every part, what it does, how the parts work together · updated Sat Dec 5, 2026, 9:00 PM ET (as submitted)"
 ---
 
 # 1 · The whole system in one picture
@@ -79,7 +79,7 @@ There are **three layers**:
 | **What** | 2 PoE network switches (one per long side, because Ethernet tops out at 100 m), a fiber link between them, the main PC, a UPS battery backup |
 | **Where** | A cabinet at the stair tower (NE corner); cables run in a tray along the 12 m catwalk |
 | **Job** | Power and data for the lidars (one Ethernet cable each, PoE splitter at the lidar); a shared clock so all scans are timestamped consistently; runs all the software |
-| **Status** | In the BOM as a lump sum; to be itemized with a cable-route diagram in Step 13 |
+| **Status** | ✅ Itemized in the BOM: 2 Avcomm industrial switches, Moxa Wi-Fi access point and clients, Dell planning workstation, plus a Neousys GPU computer on each robot for its Zivid; cabling and electrical as one estimate |
 
 ## 3.3 Reference reflector network: 16 nests
 
@@ -108,7 +108,7 @@ There are **three layers**:
 | Component | What it is | Job |
 |---|---|---|
 | **MiR250 base** | Autonomous wheeled platform: 2.0 m/s, up to 4.5 h running time (MC250) | Drives around and under the object |
-| **UR10e arm** | 6-joint cobot: 1.3 m reach, 12.5 kg payload, 33.3 kg | Points the Zivid at each viewpoint; reaches under wings and into gaps |
+| **UR10e arm** | 6-joint cobot: 1.3 m reach, 12.5 kg payload, 33.5 kg | Points the Zivid at each viewpoint; reaches under wings and into gaps |
 | **Zivid 2+ MR130** | Structured-light 3D camera: 5 MP, 79 × 66 cm field of view at 1.3 m, best range 1.0–1.6 m, 150 ms per capture, ~0.2–0.3 mm noise | **The 3 mm sensor.** Each capture covers about 0.5 m² |
 | **Leica T-Mac** | 6-DOF target for the tracker, bolted next to the Zivid | Lets the tracker measure the camera's exact pose |
 | **Built-in MiR sensors** | Two safety laser scanners + 3D cameras (part of the base) | Safe driving: stop for anything at floor level. (The separate Mid-360 planned here was dropped: the wall lidars already map under the object, Decision D17) |
@@ -172,7 +172,7 @@ reflector nests (surveyed) → tracker locates itself → tracker measures T-Mac
 
 ---
 
-# 6 · Status: what's built and what's next
+# 6 · Status at submission
 
 | Part | Status |
 |---|---|
@@ -183,20 +183,20 @@ reflector nests (surveyed) → tracker locates itself → tracker measures T-Mac
 | Lidar self-localization | ✅ 1–2 mm |
 | Robots: kinematics, motion timing, batteries, collisions (floor robot, crane head, carts) | ✅ Built and tested (Step 8); tracker parking spots must be chosen against the object's shape (Step 9) |
 | Planner part 1: maps, surface, views, robot assignment | ✅ Step 9a: 2,717 views for the 787; floor robot 14%, crane 80%, unreachable 6% |
-| Planner part 2: routes, scan order, tracker stations, re-planning, scan time | ✅ Step 9b: 787 **91% imaged, 6 h 30 min, 0 collisions**; car-sized box 96.5% of scannable surface in 4 min; 12 m tank 96.5% in 29 min |
+| Planner part 2: routes, scan order, tracker stations, re-planning, scan time | ✅ Final 787: **90.9% imaged, 5 h 27 min, 0 collisions, 0 robot contacts**; vehicle 99.8% of scannable surface in 9 min; tank 99.9% in 41 min |
 | Sanity-check tool (any STL, anywhere) | ✅ `scripts/try_object.py` (`--random`, `--full`) |
-| Registration and merge → scan.ply | Step 10: code written (`autonomy/merge.py`, `scripts/step10_merge.py`), first run pending |
-| Website (upload STL → download PLY) + 3D viewer | Steps 11–12 |
-| BOM, write-up, sensor config, README | Step 13 |
-| Demo video, final checks, submit | Steps 14–15 |
+| Registration and merge → scan.ply | ✅ 787: **90.1% within 3 mm, RMS 0.95 mm**, 0.000% strays; floor-vs-crane alignment 0.52 mm (V7) |
+| Website (upload STL → download PLY) + 3D viewer | ✅ Live at dzavrack-hangar-scan.hf.space; 3D playback for every job |
+| BOM, write-up, sensor config, README | ✅ BOM $494,435 with sources; write-up; `config/sensors.yaml` with datasheet links; README |
+| Demo video, final checks, submit | ✅ Video recorded; fresh-clone test passed; V&V gallery (`viewer/vv.html`) |
 
 ---
 
 # 7 · Assumptions and open questions
 
 - **Crane speeds:** not given in the brief → values from the US DoD crane guide spec (UFGS 41 22 13.14): bridge 0.75, trolley 0.30, hoist 0.25 m/s (Decision D20).
-- **Object height:** every object fits under the crane bridge (top below ~19.2 m). The head steps aside to cross tall features (Decision D16).
-- **MiR charge time and the UR10e joint speeds:** marked VERIFY in `config/sensors.yaml`; to be checked against datasheets.
+- **Object height:** the object must fit under the crane bridge (top below 18.9 m); a taller object is refused before anything moves. The head steps aside to cross tall features (Decision D16).
+- **MiR charge time and the UR10e joint speeds:** checked against the datasheets (Sat Dec 5); the simulation uses a conservative 1.5 h charge.
 - **T-Mac price:** no public price; placeholder $30K each.
 - **Answered by GMR (Fri 2:49 PM):** each MiR250 base counts as one sensor; one tracker + one T-Mac = one unit, each extra tracker or T-Mac +1 (Decision D21).
-- **Sensor count: 18 of 20** under GMR's ruling: 9 wall lidars + 1 crane-head lidar, 2 Zivids, 3 tracker/T-Mac units, 3 MiR250 bases.
+- **Sensor count: 19 of 20** under GMR's ruling: 9 wall lidars + 1 crane-head lidar, 2 Zivids, 3 tracker/T-Mac units, 3 MiR250 bases = 18, plus the crane-head safety scanner counted conservatively.

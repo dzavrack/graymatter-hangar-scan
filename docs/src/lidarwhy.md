@@ -87,4 +87,4 @@ David asked whether two lidars could sit elsewhere. Both moves were simulated wi
 
 **What if one lidar fails?** Every floor spot is still seen by at least one lidar (the rules demand two), so detection continues; the second view is the redundancy. The planner also treats unseen space as blocked, so a failed lidar makes the robots more cautious, not less safe.
 
-**Why did the count go 12 → 11 → 9?** 12: symmetric minimum with the tall-object rules. 11: solver minimum, needed once GMR ruled that each MiR250 base and each extra tracker/T-Mac counts (12 put us at 21 of 20). 9: the crane-head lidar took over the tall-object rules, so the wall lidars only need to cover the floor and lower levels. **Sensor total: 18 of 20.**
+**Why did the count go 12 → 11 → 9?** 12: symmetric minimum with the tall-object rules. 11: solver minimum, needed once GMR ruled that each MiR250 base and each extra tracker/T-Mac counts (12 put us at 21 of 20). 9: the crane-head lidar took over the tall-object rules, so the wall lidars only need to cover the floor and lower levels. **Sensor total: 18 of 20**, or 19 of 20 with the crane-head safety scanner counted conservatively (as in the BOM).

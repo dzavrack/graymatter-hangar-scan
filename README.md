@@ -47,6 +47,6 @@ Robot-vs-robot collisions are checked inside every scan run (shared clock, all f
 
 ## Hardware (19 of the 20 allowed perception sensors)
 9 wall Livox Mid-360 lidars + 1 on the crane head; 2 Zivid 2+ MR130 cameras (floor robot: MiR MC250 base +
-UR10e arm; crane head: inverted UR10e); 2 Leica AT960 laser trackers on MiR250 carts with a T-Mac on each
+UR10e arm; crane head: inverted UR10e); 2 Leica AT960-XR laser trackers on MiR250 carts with a T-Mac on each
 camera; 16 reflector nests; a safety scanner on the crane head. Counting per GMR's ruling: each MiR250 = 1, tracker + first
 T-Mac = 1, each extra T-Mac = 1, and the safety scanner counted conservatively. Full list and prices: `docs/BOM and System Write-up.pdf`.

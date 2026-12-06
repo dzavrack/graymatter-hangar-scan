@@ -147,7 +147,7 @@ GMR's own sample shows why #2 matters. Its pose error was ~20 mm, so only **0.13
 
 | Option | Reach / payload | Price | Verdict |
 |---|---|---|---|
-| **UR10e ✅** | 1.3 m, 12.5 kg, 6 joints, 33.3 kg | ~$45–48.6K new; ~€27.5K used | ✅ |
+| **UR10e ✅** | 1.3 m, 12.5 kg, 6 joints, 33.5 kg | ~$45–48.6K new; ~€27.5K used | ✅ |
 | UR5e | Shorter reach, 5 kg | $30–45K | ❌ Reach too short for undersides |
 | FANUC industrial (GMR sample) | Larger | higher | ❌ Heavy; needs fencing; copying the sample |
 | Spot Arm | Integrated gripper arm | Spot + Arm ≈ $120–140K | ❌ See D8 |
@@ -449,7 +449,8 @@ Counted per **GMR's official ruling** (Fri 2:49 PM, D21):
 | Zivid 2+ MR130 (floor robot + crane head) | 2 |
 | Leica AT960 + T-Mac: 1st tracker with 1 T-Mac = 1, 2nd tracker +1, 2nd T-Mac +1 | 3 |
 | MiR250 bases (floor robot MC250 + 2 tracker carts) | 3 |
-| **Total** | **18 of 20** (2 spare) |
+| Crane-head SICK safety scanner (counted conservatively) | 1 |
+| **Total** | **19 of 20** (1 spare) |
 
 Reflector nests and fiducials don't count (FAQ).
 
