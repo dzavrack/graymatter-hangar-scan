@@ -71,12 +71,15 @@ hangar = HangarMap(HANGAR)
 P, N = surface_patches(per["pts"], per["org"])
 P, N, n_noise = drop_isolated(P, N)
 U, UN = infer_hidden(occ, P, N)                                          # hidden, downward-facing surface (hypotheses)
-SMALL = max(per["bmax"][:2] - per["bmin"][:2]) < 2.0                     # B32: small object -> sides + top of the detected box
+OBJS = per.get("objects") or [dict(bmin=per["bmin"], bmax=per["bmax"])]   # multi-object branch: each object's own box
+SMALL_OBJS = [o for o in OBJS if max(o["bmax"][:2] - o["bmin"][:2]) < 2.0]   # B32, per object
+SMALL = bool(SMALL_OBJS)                                                 # B32: small object -> sides + top of the detected box
 TAKE_TURNS = max(per["bmax"][:2] - per["bmin"][:2]) < 15.0                # B38: both robots would work the same few faces of a
                                                                           #   small object (they met beside a wall): take turns
 if SMALL:
-    BP, BN = box_face_patches(per["bmin"], per["bmax"]); U = np.vstack([U, BP]); UN = np.vstack([UN, BN])
-    log(f"   small object (< 2 m): {len(BP)} side/top guesses added on the detected box so every side gets a view")
+    for o in SMALL_OBJS:
+        BP, BN = box_face_patches(o["bmin"], o["bmax"]); U = np.vstack([U, BP]); UN = np.vstack([UN, BN])
+        log(f"   small object (< 2 m): {len(BP)} side/top guesses added on the detected box so every side gets a view")
 hyp = np.r_[np.zeros(len(P), bool), np.ones(len(U), bool)]; P = np.vstack([P, U]); N = np.vstack([N, UN])
 log(f"4. surface patches: {len(P):,} ({n_noise} noise patches removed; {len(U):,} inferred hidden/underside patches added) ({time.time()-T0:.0f} s)")
 graph = FloorGraph(occ, hangar)
@@ -135,7 +138,8 @@ for rnd in range(1, A.rounds + 1):
         fl_p, cr_only = len(fl_set), len(cr_set - fl_set)
         need_crane = len(cv) > 0
         log("   ---------------- PRE-SCAN ASSESSMENT ----------------")
-        log(f"   object: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} m (top at {per['bmax'][2]:.1f} m) | {n_pl:,} surface pieces")
+        what = "object" if len(OBJS) == 1 else f"{len(OBJS)} objects, area"
+        log(f"   {what}: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} m (top at {per['bmax'][2]:.1f} m) | {n_pl:,} surface pieces")
         log(f"   floor robot can image {fl_p / n_pl * 100:.0f}% | crane head needed for {cr_only / n_pl * 100:.0f}% | no reachable view yet {n_left / n_pl * 100:.0f}%")
         log(f"   deploy: floor robot{' + crane head' if need_crane else ' ONLY (crane stays parked)'} | "
             f"tracker carts: {min(A.carts, 1 + int(need_crane) if fv else 1)}")

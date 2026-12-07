@@ -31,9 +31,17 @@ def perceive(scene, hangar_stl, rng, log=print, layout_file=None):
     det = detect_object(scans, hs)                                    # AUTONOMY: find the object
     if det is None:
         log("1. NOTHING DETECTED - the lidars saw no change from the empty hangar"); return None
-    bmin, bmax = det["bmin"], det["bmax"]; out.update(bmin=bmin, bmax=bmax)
-    log(f"1. detected object: box {np.round(bmin, 2)} .. {np.round(bmax, 2)}  size {np.round(bmax - bmin, 2)} m  "
-        f"({det['n_obj']:,} pts from {det['n_sensors']} lidars) {t()}")
+    bmin, bmax = det["bmin"], det["bmax"]; objs = det.get("objects", []); out.update(bmin=bmin, bmax=bmax, objects=objs)
+    if len(objs) <= 1:
+        log(f"1. detected object: box {np.round(bmin, 2)} .. {np.round(bmax, 2)}  size {np.round(bmax - bmin, 2)} m  "
+            f"({det['n_obj']:,} pts from {det['n_sensors']} lidars) {t()}")
+    else:                                                             # multi-object: list each one; plan around all of them
+        log(f"1. detected {len(objs)} objects (all will be scanned, all are obstacles) {t()}")
+        for i, o in enumerate(objs, 1):
+            c = (o["bmin"] + o["bmax"]) / 2
+            log(f"   object {i}: centre x {c[0]:.1f}, y {c[1]:.1f} | size {np.round(o['bmax'] - o['bmin'], 2)} m | "
+                f"{o['n_pts']:,} pts from {o['n_sensors']} lidars")
+        log(f"   planning area (all objects): box {np.round(bmin, 2)} .. {np.round(bmax, 2)}")
     # 2. AUTONOMY: occupancy map (unknown = blocked)
     occ = OccupancyMap(bmin, bmax); fg_pts, fg_org = [], []
     def add_scan(p, Te, misses, psig, asig):

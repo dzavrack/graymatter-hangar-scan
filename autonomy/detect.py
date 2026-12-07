@@ -5,8 +5,9 @@ AUTONOMY SIDE: uses only the hangar STL, the lidar points and ESTIMATED poses.
 Idea: for every lidar beam we know, from the hangar STL alone, how far it SHOULD
 travel in the empty hangar. If the measured range is clearly SHORTER, something
 that is not part of the hangar is in the way -> "foreground". Foreground points
-are grouped into clusters; the best-supported cluster is the object. No
-assumption about the object's shape, size, position or orientation.
+are grouped into clusters; every well-supported cluster is an object (branch
+multi-object: the submitted version kept only the best one). No assumption about
+the objects' shape, size, position, orientation or number.
 
 History (why it works this way):
   v1 kept points > 15 cm from the hangar surface -> silently threw away a 10 cm
@@ -22,6 +23,7 @@ import open3d as o3d
 _RC = {}                                              # cache: hangar raycasting engine, built once
 FLOOR_BAND_M = 0.20                                   # below this height a point is judged by range-differencing only
 STRUCT_MARGIN_M = 0.10                                # above it, it must also be > 10 cm from any hangar structure
+MIN_OBJ_PTS = 10                                      # multi-object: a 2nd, 3rd... object needs this many points (thinned to 5 cm)
 
 
 def _hangar_rc(hangar_stl):
@@ -109,7 +111,18 @@ def detect_object(scans, hangar_stl, eps_m=0.6, min_points=5, **kw):
     for c in range(lab.max() + 1):
         m = lab == c
         ranks.append((min(len(np.unique(src[m])), 3), m.sum(), c))
-    best = max(ranks)[2]; obj = fg[lab == best]       # the winning cluster = the object
-    return dict(points=obj, bmin=obj.min(0), bmax=obj.max(0),       # its points and bounding box (min/max corners)
+    best = max(ranks)[2]
+    # MULTI-OBJECT (branch multi-object, after submission): keep EVERY real object, not just the best one.
+    # A cluster counts as an object if 2+ lidars see it and it has >= MIN_OBJ_PTS points (the layout
+    # guarantees 2 good views of a 30 cm part, >= 12 points); the best cluster always counts. Single-lidar
+    # clusters stay ignored (edge artifacts). All objects are scanned, and all are blocked in the safety map.
+    keepc = [c for (nl, npts, c) in ranks if (nl >= 2 and npts >= MIN_OBJ_PTS) or c == best]
+    objects = []
+    for c in sorted(keepc, key=lambda c: -int((lab == c).sum())):
+        q = fg[lab == c]
+        objects.append(dict(bmin=q.min(0), bmax=q.max(0), n_pts=len(q), n_sensors=int(len(np.unique(src[lab == c])))))
+    m = np.isin(lab, keepc); obj = fg[m]               # all objects' points together
+    return dict(points=obj, bmin=obj.min(0), bmax=obj.max(0),       # one box around ALL objects (the planning area)
+                objects=objects,                                    # each object's own box
                 n_fg=n_raw, n_clusters=int(lab.max() + 1), n_obj=len(obj),
-                n_sensors=int(len(np.unique(src[lab == best]))))     # how many lidars contributed to it
+                n_sensors=int(len(np.unique(src[m]))))              # how many lidars contributed
