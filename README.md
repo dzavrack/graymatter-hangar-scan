@@ -5,6 +5,10 @@ Given any object STL placed in the hangar, the system finds the object with fixe
 drives two scanning robots (a floor robot and a crane head) with laser-tracker carts, re-plans for gaps,
 and produces one registered point cloud, `scan.ply`, in metres in the hangar frame.
 
+> **Branch `multi-object` (added after submission, Mon Dec 7).** The submitted version is on `main`.
+> This branch detects, avoids and scans **every** object in the hangar, not only the largest one.
+> See "Post-submission test: two objects" at the end of this file.
+
 ## Install (macOS / Linux, Python 3.10+)
 ```
 pip3 install -r requirements.txt
@@ -50,3 +54,29 @@ Robot-vs-robot collisions are checked inside every scan run (shared clock, all f
 UR10e arm; crane head: inverted UR10e); 2 Leica AT960-XR laser trackers on MiR250 carts with a T-Mac on each
 camera; 16 reflector nests; a safety scanner on the crane head. Counting per GMR's ruling: each MiR250 = 1, tracker + first
 T-Mac = 1, each extra T-Mac = 1, and the safety scanner counted conservatively. Full list and prices: `docs/BOM and System Write-up.pdf`.
+
+## Post-submission test: two objects (branch `multi-object`)
+
+**Why.** The Brief specifies one object, so `main` scans the best-supported detection and ignores any other.
+A test after submission put two objects 1.5 m apart (a tank-like vehicle and a 12-bottle CO2 rack). On `main`,
+the safety map covered only the area around the chosen object, so the floor robot's arm clipped the second one.
+
+**Change (3 files).** `autonomy/detect.py` keeps every cluster seen by 2+ lidars with at least 10 points (plus the
+best one); single-lidar clusters are still ignored as edge artifacts. `scripts/plan_pipeline.py` plans around all
+objects, so every object is blocked space in the safety map, and logs each one. `scripts/step9b_test.py` adds the
+small-object side guesses per object. The output is still one `scan.ply` containing every object.
+
+| Test | `main` (submitted) | `multi-object` |
+|---|---|---|
+| Two objects 1.5 m apart: objects found | 1 (vehicle only) | **2** (vehicle 7.7 x 3.1 x 4.1 m, rack 2.2 x 0.8 x 1.6 m) |
+| Two objects 1.5 m apart: collisions | **1** (arm 12 cm into the rack) | **0** (closest 29 cm) |
+| Two objects 20 m apart | 1 found | **2 found and scanned**, 0 collisions |
+| 787 (regression check) | 1 object | 1 object, same box (centre within 0.05 m) |
+
+**Coverage caveat.** These two test objects were built from overlapping primitive solids, so about 42% of their
+STL surface is buried inside other parts and can never be imaged. The runs imaged 40.6% and 41.9% of all STL
+surface, roughly 70% of the surface that is actually exposed. Coverage from these runs is not comparable with
+the results on `main`; a fair figure needs the objects rebuilt as single sealed skins.
+
+**Next.** Watching the hangar during the scan: the wall lidars re-check between batches, anything new is blocked
+in the map, and robots pause or re-plan around it.
