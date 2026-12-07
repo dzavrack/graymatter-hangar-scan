@@ -1,6 +1,6 @@
 # GrayMatter Hangar Scan: autonomous multi-robot 3D scanning (simulation)
 
-David Zavracky's submission for the GrayMatter Robotics FDE take-home ("Hangar Scan Challenge").
+My submission for GrayMatter Robotics FDE take-home ("Hangar Scan Challenge").
 Given any object STL placed in the hangar, the system finds the object with fixed lidars, plans and
 drives two scanning robots (a floor robot and a crane head) with laser-tracker carts, re-plans for gaps,
 and produces one registered point cloud, `scan.ply`, in metres in the hangar frame.
